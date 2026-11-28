@@ -59,7 +59,8 @@ bool WifiPortal::access(httpd_req_t* request,bool owner)const{
 bool WifiPortal::sameOrigin(httpd_req_t* request){
     // Browsers send Origin on cross-site POSTs; a page on another site cannot write here.
     char origin[80]{};
-    return httpd_req_get_hdr_value_str(request,"Origin",origin,sizeof(origin))!=ESP_OK||!strcmp(origin,"http://192.168.8.1");
+    if(httpd_req_get_hdr_value_str(request,"Origin",origin,sizeof(origin))!=ESP_OK)return true;
+    return !strcmp(origin,"http://192.168.8.1")||!strcmp(origin,"http://192.168.8.1:80");
 }
 namespace {
 esp_err_t reply(httpd_req_t* request,const char* status,const char* body){
@@ -388,6 +389,7 @@ esp_err_t WifiPortal::status(httpd_req_t* request){
     cJSON_AddStringToObject(json,"firmware",esp_app_get_description()->version);
     SystemSettings saved{};SettingsStore store;cJSON_AddBoolToObject(json,"bluetooth_enabled",store.load(saved)&&saved.bluetoothEnabled);
     cJSON_AddStringToObject(json,"bluetooth_name",board::bluetoothName());
+    char deviceNumber[16];identityDeviceNumber(deviceNumber,sizeof(deviceNumber));cJSON_AddStringToObject(json,"device_number",deviceNumber);
     cJSON_AddNumberToObject(json,"language",static_cast<unsigned>(uiLanguage));
     auto* station=esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");esp_netif_ip_info_t address{};if(station)esp_netif_get_ip_info(station,&address);char stationIp[16];snprintf(stationIp,sizeof(stationIp),IPSTR,IP2STR(&address.ip));cJSON_AddStringToObject(json,"station_ip",stationIp);
     auto* route=esp_netif_get_default_netif();const char* key=route?esp_netif_get_ifkey(route):"";
@@ -415,6 +417,19 @@ esp_err_t WifiPortal::get(httpd_req_t* request){
     }
     char host[80]{};httpd_req_get_hdr_value_str(request,"Host",host,sizeof(host));
     if(strcmp(request->uri,"/")||(!board::authorized(request)&&strcmp(host,"192.168.8.1")&&strcmp(host,"192.168.8.1:80"))){httpd_resp_set_status(request,"303 See Other");httpd_resp_set_hdr(request,"Location","http://192.168.8.1/");return httpd_resp_sendstr(request,"Open AI Passport WiFi setup");}
-    httpd_resp_set_type(request,"text/html;charset=utf-8");return httpd_resp_send(request,portal::page,sizeof(portal::page)-1);
+    httpd_resp_set_type(request,"text/html;charset=utf-8");
+    // The editor rides in the page itself. A captive-portal browser often drops the second request for /menu-editor.js,
+    // and the tab then opens with nothing that can be saved.
+    const char* marker=strstr(portal::page,"<!--MENU_JS-->");
+    if(!marker)return httpd_resp_send(request,portal::page,sizeof(portal::page)-1);
+    extern const char menuJsStart[] asm("_binary_passport_menu_js_start");
+    extern const char menuJsEnd[] asm("_binary_passport_menu_js_end");
+    const char* rest=marker+strlen("<!--MENU_JS-->");
+    if(httpd_resp_send_chunk(request,portal::page,marker-portal::page)!=ESP_OK)return ESP_FAIL;
+    if(httpd_resp_send_chunk(request,"<script>",8)!=ESP_OK)return ESP_FAIL;
+    if(httpd_resp_send_chunk(request,menuJsStart,menuJsEnd-menuJsStart-1)!=ESP_OK)return ESP_FAIL;
+    if(httpd_resp_send_chunk(request,"</script>",9)!=ESP_OK)return ESP_FAIL;
+    if(httpd_resp_send_chunk(request,rest,strlen(rest))!=ESP_OK)return ESP_FAIL;
+    return httpd_resp_send_chunk(request,nullptr,0);
 }
 }

@@ -5,7 +5,7 @@
 
 namespace passport {
 constexpr size_t kPagePool=25*1024,kChatPool=12*1024;
-constexpr size_t uiPoolCapacity(App app){return app==App::Chat?kChatPool:kPagePool;}
+constexpr size_t uiPoolCapacity(App app){return voiceChat(app)?kChatPool:kPagePool;}
 
 // LVGL's pool. Every page shares one block that is allocated once and never freed, so BLE and the network
 // cannot fragment it. Chat draws from a small block of its own and meanwhile lends the page block to the

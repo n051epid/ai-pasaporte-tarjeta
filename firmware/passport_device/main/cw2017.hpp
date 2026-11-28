@@ -15,7 +15,8 @@ template<class Bus> class Cw2017 {
     Bus& bus_;
     BatteryReading reading_{};
     bool initialized_{}, waiting_{};
-    uint64_t next_{}, deadline_{};
+    uint8_t zeroReads_{};
+    uint64_t next_{};
     bool read(uint8_t reg,uint8_t* data,size_t size) { return bus_.read(reg,data,size); }
     bool mode(uint8_t value) {
         if(!bus_.write(0x08,0x30))return false;
@@ -37,7 +38,7 @@ public:
     explicit Cw2017(Bus& bus):bus_(bus){}
     BatteryReading reading() const { return reading_; }
     bool initialize(uint64_t now) {
-        reading_={};initialized_=waiting_=profileUpdated=false;
+        reading_={};initialized_=waiting_=profileUpdated=false;zeroReads_=0;
         uint8_t version{},flag{};
         if(!read(0x00,&version,1))return false;
         reading_.present=true;
@@ -59,7 +60,7 @@ public:
         }else{
             uint8_t config{};if(!read(0x08,&config,1)||(config!=0&&!mode(0)))return false;
         }
-        initialized_=waiting_=true;next_=now+100;deadline_=now+5000;return true;
+        initialized_=waiting_=true;next_=now;return true;
     }
     void poll(uint64_t now) {
         if(!initialized_||now<next_)return;
@@ -68,9 +69,13 @@ public:
         const bool valid=read(0x04,soc,2)&&soc[0]<=100&&read(0x02,voltage,2);
         const auto raw=static_cast<uint16_t>(((unsigned(voltage[0])<<8)|voltage[1])&0x3fff);
         const unsigned mv=uint32_t(raw)*3125/10000;
-        reading_.known=valid&&mv>0&&mv<=5000;
-        if(reading_.known){reading_.percent=soc[0];reading_.millivolts=mv;waiting_=false;}
-        else {reading_.percent=0;reading_.millivolts=0;++errors;if(now>=deadline_)waiting_=false;}
+        const bool voltageOk=valid&&mv>0&&mv<=5000;
+        // A just-woken gauge reports 0 for a moment. That drew an empty battery and "0%" before the real percent.
+        if(voltageOk&&soc[0]>0){reading_.known=true;reading_.percent=soc[0];reading_.millivolts=mv;waiting_=false;zeroReads_=0;}
+        else if(voltageOk&&soc[0]==0&&zeroReads_>=20){reading_.known=true;reading_.percent=0;reading_.millivolts=mv;waiting_=false;}
+        else {reading_.known=false;reading_.percent=0;reading_.millivolts=0;if(voltageOk){if(zeroReads_<20)++zeroReads_;}else{++errors;zeroReads_=0;}waiting_=!reading_.known&&errors<300;}
+        // Keep asking quickly until the gauge leaves sleep. A 5 s window started during boot was already over
+        // by the time the screen came up, so the percent waited another 10 s.
         next_=now+(waiting_?100:10000);
     }
     bool sleep() {

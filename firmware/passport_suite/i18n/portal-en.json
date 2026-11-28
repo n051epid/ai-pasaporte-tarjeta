@@ -91,7 +91,7 @@
  "哈尔滨": "Harbin",
  "四川": "Sichuan",
  "图片和文字只保存在这台 Passport，不上传到其他服务器。": "Images and text stay on this Passport and go to no other server.",
- "在设备主页按上下键，可切换到身份卡或全屏照片。图片在手机上裁剪后再上传。": "On the badge's home page, Up/Down switches to the ID card or the full-screen photo. Images are cropped on the phone before upload.",
+ "在设备主页按上下键，可切换到身份卡或全屏照片。选图后拖动方框，选择要显示的区域。": "On the badge's home page, Up/Down switches to the ID card or the full-screen photo. After choosing a picture, drag the frame to choose what shows.",
  "地震速报": "Quakes",
  "城市不正确，请刷新页面后重试": "Invalid city; refresh the page and retry",
  "城市与收音机": "City & radio",
@@ -379,5 +379,12 @@
  "黑龙江": "Heilongjiang",
  "（保留）": "(kept)",
  "＋ 新增页面": "+ New page",
- "＋ 添加模式": "+ Add mode"
+ "＋ 添加模式": "+ Add mode",
+ "编号": "NO.",
+ "请填写编号": "Please enter the number",
+ "拖动方框选择显示区域，拖右下角调整大小。": "Drag the frame to choose the area. Drag the lower-right corner to resize.",
+ "取消": "Cancel",
+ "使用这张": "Use this",
+ "裁剪区域": "Crop area",
+ "黑鸽语音": "Black Dove Voice"
 }

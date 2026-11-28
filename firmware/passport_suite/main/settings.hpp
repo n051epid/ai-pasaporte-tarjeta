@@ -12,7 +12,7 @@ struct MenuLayout;
 // One system record shared by every app. Values here are simulator fixtures.
 struct SystemSettings {
     uint32_t version{1};
-    uint32_t idleSeconds{360};
+    uint32_t idleSeconds{180};
     char wifiSsid[33]{"myssid"};
     char wifiPassword[65]{"mypassword"};
     char timezone[40]{"CST-8"};

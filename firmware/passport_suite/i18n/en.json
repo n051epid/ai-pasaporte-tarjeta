@@ -2520,5 +2520,11 @@
  "＝": "",
  "？": "",
  "～": "",
- "￥": ""
+ "￥": "",
+ "黑鸽语音": "Black Dove Voice",
+ "黑鸽服务器无响应，按确认重试": "Black Dove server did not respond. Press OK to retry",
+ "黑鸽服务器未提供连接地址": "Black Dove server did not provide an address",
+ "在 aipassport.soloworks.online 输入上面的验证码": "Enter the code above at aipassport.soloworks.online",
+ "确认允许，下键取消": "OK to allow, Down to cancel",
+ "确认：允许  |  下键：取消": "OK: allow  |  Down: cancel"
 }

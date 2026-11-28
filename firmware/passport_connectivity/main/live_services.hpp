@@ -98,6 +98,7 @@ public:
     void reconnectComputer(){observed_=App::Count;pending_=0;hostContact_=0;}
     uint32_t received() const { return received_; }
     uint32_t stale() const { return stale_; }
+    void rememberHome();  // device: write the home clock and weather before sleep
     bool stopAudio();
     bool nativeIdle()const;
     bool nativeBusy()const;  // a native task running or queued

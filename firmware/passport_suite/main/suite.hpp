@@ -257,6 +257,8 @@ struct Model {
     uint64_t listenAt{},dictationAt{};
     // The last Confirm stopped a ring or a snooze, so it does not also start listening (LiveServices reads it).
     bool confirmTaken{};
+    // 黑鸽/小智: Hermes wants to run a computer command. Confirm allows it, Down cancels.
+    bool approvalAsk{};
     bool listening() const { return !strcmp(liveValue,"rec"); }
     bool voiceBusy() const { return listening()||!strcmp(liveValue,"asr"); }
     // City progress follows the service, so a connection hint cannot cover listening or an error.

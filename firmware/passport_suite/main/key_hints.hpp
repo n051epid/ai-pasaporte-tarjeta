@@ -2,7 +2,7 @@
 #include "apps.hpp"
 namespace passport {
 // alt: the calendar shows a day's 黄历, the stopwatch runs, or the quiz answer is revealed.
-inline const char* keyHint(App app,SettingsPage page,bool focusRunning,bool pairing,bool loading,bool error,bool alt=false,unsigned tab=0){
+inline const char* keyHint(App app,SettingsPage page,bool focusRunning,bool pairing,bool loading,bool error,bool alt=false,unsigned tab=0,bool ask=false){
     if(pairing)return "确认：允许配对  |  长按确认：取消";
     if(app==App::Home)return "上下：切换  |  确认：功能列表  |  长按确认：息屏";
     if(app==App::Menu)return "上下：选择 | 长按上下：翻页 | 确认：进入";
@@ -23,7 +23,7 @@ inline const char* keyHint(App app,SettingsPage page,bool focusRunning,bool pair
     // One line: a scrolling footer redraws 8 times a second.
     if(app==App::Focus)return focusRunning?"确认：暂停":"上下：切换  |  确认：开始";
     // Chat fits one line: a scrolling footer redraws 8 times a second while audio loads the CPU.
-    if(app==App::Chat)return error?"上下：音量  |  确认：重试":loading?"上下：音量  |  长按确认：返回":"上下：音量  |  确认：说话";
+    if(voiceChat(app))return ask?"确认：允许  |  下键：取消":error?"上下：音量  |  确认：重试":loading?"上下：音量  |  长按确认：返回":"上下：音量  |  确认：说话";
     // The word card is local; only reading aloud waits for the network.
     if(app==App::Words)return "上下：切换  |  确认：朗读  |  长按上：认识  |  长按下：不认识  |  长按确认：返回";
     // Local keys; the BLE link state is on the page itself.

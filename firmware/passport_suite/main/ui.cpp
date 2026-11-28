@@ -45,6 +45,7 @@ extern const lv_font_t passport_ui_font, passport_status_font, passport_ui_font_
 #define ICON_FEISHU "\xEE\x80\x8D"
 #define ICON_HEART "\xEE\x80\x8E"
 #define ICON_TRAIN "\xEE\x80\x8F"
+#define ICON_DOVE "\xEE\x80\x90"
 namespace {
 // Status sign fallback: the 16 px UI font drawn three times larger, so any GB2312 text typed on the
 // computer still shows at sign size. Softer than the 48 px preset glyphs, but needs no extra flash.
@@ -146,6 +147,7 @@ unsigned voiceTab(const Model& m,bool armed){return m.voiceBusy()?dictationTab(m
 Badge appBadge(App app){
     switch(app){
     case App::Chat: return {ICON_ROBOT,0x5fd3ff};
+    case App::BlackDove: return {ICON_DOVE,0x91e0b0};
     case App::Dictation: return {LV_SYMBOL_KEYBOARD,0xb59cff};
     case App::Codex: return {LV_SYMBOL_LIST,0x4bffc4};
     case App::Focus: return {LV_SYMBOL_BELL,0xff8a73};
@@ -303,7 +305,7 @@ void renderChrome(const Runtime& runtime){
     const bool alt=app==App::Codex?m.aiLevel>0:app==App::Dictation?m.aiDictation:app==App::Calendar?m.calendarView!=0:app==App::Quiz?m.quizShown:app==App::Podcast?m.podcastPlayer:app==App::Radio?m.radioList!=0:app==App::Stock?m.stockDetail:app==App::Macro?m.macroDetail:app==App::Hot?m.hotDetail:app==App::Forecast?m.forecastView==3&&m.page.forecast.warnings&&m.page.forecast.warnings!=0xff:app==App::Alarm?m.alarmRinging:app==App::Walkie?m.walkieAuto:app==App::Noise?m.noiseRow==std::size(kNoiseSounds):app==App::Stopwatch&&m.swRunning;
     const auto* hint=keyHint(app,m.settingsPage,m.focusRunning,*m.pairingCode,m.live&&m.livePhase==LivePhase::Loading,m.live&&m.livePhase==LivePhase::Error,alt,app==App::Wifi?m.wifiTab:app==App::Settings?(m.settingsPage==SettingsPage::City?dictationTab(m):m.settingsPage==SettingsPage::Idle?m.idleRow:m.wifiSetup?0u:m.wifiArmed?3u:m.wifiRow?2u:1u):
         app==App::Rate?voiceTab(m,m.rateArmed):app==App::Stock?voiceTab(m,m.stockArmed):app==App::Macro?0u:app==App::Countdown?voiceTab(m,m.countdownArmed):
-        app==App::Alarm?(m.alarmRinging&&m.timerRang?10u:m.listening()?3u:m.voiceBusy()?4u:m.alarmEdit&&m.timerPicked()?(m.timerEnd?7u:m.timerLeft?8u:6u):m.alarmEdit?5u:m.timerPicked()?9u:m.alarmArmed?2u:m.alarmIndex?1u:0u):app==App::Memo?memoTab(m):app==App::Wheel?(m.wheelArmed?3u:dictationTab(m)):app==App::Score?(m.scoreArmed?2u:(m.page.score.players()>2?3u:0u)+(m.page.score.fresh()?0u:1u)):app==App::Feishu?(m.feishuDetail?1u:m.page.feishu.count?0u:2u):app==App::Todo?(m.todoRinging?5u:m.listening()?3u:m.voiceBusy()?4u:m.todoArmed?2u:m.todoIndex?1u:0u):app==App::Ledger?(m.listening()?3u:m.voiceBusy()?4u:m.ledgerArmed?2u:m.ledgerIndex?1u:0u):app==App::Health?healthTab(m):app==App::Train?trainTab(m):app==App::Calc||app==App::Voice?(m.listening()?1u:m.voiceBusy()?2u:app==App::Voice&&m.voiceDropAsk?3u:0u):app==App::Walkie?(m.walkieTalk?1u:m.walkiePhase==2?2u:0u):app==App::Dictation||app==App::Status||app==App::Translate?dictationTab(m):app==App::Calendar?m.calendarView:app==App::Podcast?unsigned(m.podcastEpisodes):app==App::Radio?unsigned(m.radioList):m.soundView);
+        app==App::Alarm?(m.alarmRinging&&m.timerRang?10u:m.listening()?3u:m.voiceBusy()?4u:m.alarmEdit&&m.timerPicked()?(m.timerEnd?7u:m.timerLeft?8u:6u):m.alarmEdit?5u:m.timerPicked()?9u:m.alarmArmed?2u:m.alarmIndex?1u:0u):app==App::Memo?memoTab(m):app==App::Wheel?(m.wheelArmed?3u:dictationTab(m)):app==App::Score?(m.scoreArmed?2u:(m.page.score.players()>2?3u:0u)+(m.page.score.fresh()?0u:1u)):app==App::Feishu?(m.feishuDetail?1u:m.page.feishu.count?0u:2u):app==App::Todo?(m.todoRinging?5u:m.listening()?3u:m.voiceBusy()?4u:m.todoArmed?2u:m.todoIndex?1u:0u):app==App::Ledger?(m.listening()?3u:m.voiceBusy()?4u:m.ledgerArmed?2u:m.ledgerIndex?1u:0u):app==App::Health?healthTab(m):app==App::Train?trainTab(m):app==App::Calc||app==App::Voice?(m.listening()?1u:m.voiceBusy()?2u:app==App::Voice&&m.voiceDropAsk?3u:0u):app==App::Walkie?(m.walkieTalk?1u:m.walkiePhase==2?2u:0u):app==App::Dictation||app==App::Status||app==App::Translate?dictationTab(m):app==App::Calendar?m.calendarView:app==App::Podcast?unsigned(m.podcastEpisodes):app==App::Radio?unsigned(m.radioList):m.soundView,m.approvalAsk);
     if(app==App::Menu&&runtime.menuLayout().mode==MenuLayout::List)hint="上下：选择 | 长按上下：快移 | 确认：进入";
     char text[256];
     // 打开 Mac 程序: what the computer is doing takes the key hints' place for a few seconds, on any page.
@@ -3024,7 +3026,7 @@ void renderConnection(const Runtime& runtime){
     const char* shown=error?model.liveState:model.connectionState;
     const bool setup=needsComputer(app)&&(strstr(shown,"电脑助手")||strstr(shown,"电脑蓝牙"));
     setLabel(connectionHint,pairing?"请核对电脑上的配对码":setup?"首次使用：电脑安装 AI Passport 助手，USB 连接后点「配对设备」"
-        :*model.liveLines[0]&&(error||code||app==App::Radio||app==App::Chat)?model.liveLines[0]:error?"连接失败，请重试":"请稍候");
+        :*model.liveLines[0]&&(error||code||app==App::Radio||voiceChat(app))?model.liveLines[0]:error?"连接失败，请重试":"请稍候");
 }
 // A window reads "5小时" with "2:10 重置" beside it, or "6天3时重置" when more than a day remains.
 void quotaLine(char* name,char* reset,size_t size,const Model::Quota& q){
@@ -3212,7 +3214,7 @@ void uiInit() {
     for(unsigned i=0;i<kRows;++i)rows[i]=rowLabels[i]=rowBadges[i]=rowIcons[i]=rowValues[i]=nullptr;
     for(auto& line:lines)line=nullptr;
     headingMark=hero=heroBadge=heroIcon=heroTrack=heroFill=detail=nullptr;
-    const bool compact=guiApp==App::Chat;
+    const bool compact=voiceChat(guiApp);
     display = lv_display_create(240, 320);
     configASSERT(display);
     // Allocated once at boot and never moved: freeing and re-allocating it per page split the
@@ -3310,12 +3312,12 @@ bool uiPrepare(App app){
         poolBytes=uiPoolCapacity(app);
 #ifdef PASSPORT_LVGL_HEAP
         // LVGL gets the page block back only once the codecs have returned all of it (ui_pool_buffer.hpp).
-        if(app!=App::Chat&&!passport_codec_arena(nullptr,0))return false;
+        if(!voiceChat(app)&&!passport_codec_arena(nullptr,0))return false;
 #endif
         uiInit();
         if(!display)return false;
 #ifdef PASSPORT_LVGL_HEAP
-        if(app==App::Chat&&uiPool.data(kPagePool))passport_codec_arena(uiPool.data(kPagePool),kPagePool);
+        if(voiceChat(app)&&uiPool.data(kPagePool))passport_codec_arena(uiPool.data(kPagePool),kPagePool);
 #endif
     }
     bool created=false;
@@ -3356,18 +3358,18 @@ void uiRender(const Runtime& runtime) {
     if(app==App::Alert){if(renderAlert(model))return;lv_timer_handler();lv_refr_now(display);trackUiMemory();return;}
     if(app==App::Torch){renderTorch(model);lv_timer_handler();lv_refr_now(display);trackUiMemory();return;}
     setLabel(heading, profile(app).title);
-    if(app==App::Chat&&model.live){char title[120];snprintf(title,sizeof(title),"%s · %s","小智语音",model.livePhase==LivePhase::Loading?model.connectionState:model.liveState);setLabel(heading,title);}
+    if(voiceChat(app)&&model.live){char title[120];snprintf(title,sizeof(title),"%s · %s",profile(app).title,model.livePhase==LivePhase::Loading?model.connectionState:model.liveState);setLabel(heading,title);}
     visible(sleepOverlay,runtime.power(esp_timer_get_time()/1000000)!=Power::Awake);
-    if(app==App::Chat)renderChat(model);
+    if(voiceChat(app))renderChat(model);
     const bool settingsList=app==App::Settings&&model.settingsPage==SettingsPage::List;
     // Settings > WiFi without the setup hotspot: 添加 WiFi, then the saved networks in the same rows.
     const bool wifiList=app==App::Settings&&model.settingsPage==SettingsPage::Wifi&&!model.wifiSetup;
     const bool showDashboard=app==App::Codex||app==App::Monitor;
-    const bool showHero=app!=App::Menu&&app!=App::Chat&&app!=App::Focus&&app!=App::Radio&&app!=App::Podcast&&app!=App::Words&&app!=App::Slides&&app!=App::Status&&app!=App::Qr&&app!=App::Calendar&&app!=App::Countdown&&app!=App::News&&app!=App::Sonar&&app!=App::Rate&&app!=App::Stopwatch&&app!=App::History&&app!=App::Daily&&!ownPage(app)&&!settingsList&&!wifiList&&!showDashboard;
+    const bool showHero=app!=App::Menu&&!voiceChat(app)&&app!=App::Focus&&app!=App::Radio&&app!=App::Podcast&&app!=App::Words&&app!=App::Slides&&app!=App::Status&&app!=App::Qr&&app!=App::Calendar&&app!=App::Countdown&&app!=App::News&&app!=App::Sonar&&app!=App::Rate&&app!=App::Stopwatch&&app!=App::History&&app!=App::Daily&&!ownPage(app)&&!settingsList&&!wifiList&&!showDashboard;
     visible(pomoRoot,app==App::Focus);visible(dashboard,showDashboard);
     const bool ownTitle=app==App::Focus||app==App::Menu||app==App::Radio||app==App::Podcast||app==App::Words||app==App::Slides||app==App::Status||app==App::Qr||app==App::Calendar||app==App::Countdown||app==App::News||app==App::Sonar||app==App::Rate||app==App::Stopwatch||app==App::History||app==App::Daily||ownPage(app)||showDashboard;
     visible(heading,!ownTitle);visible(headingMark,!ownTitle);
-    visible(notice,app!=App::Focus&&app!=App::Chat&&!showDashboard);
+    visible(notice,app!=App::Focus&&!voiceChat(app)&&!showDashboard);
     if(showDashboard)renderDashboard(app,model);
     visible(hero,showHero);visible(detail,showHero);visible(heroTrack,false);
     if(showHero&&hero){
@@ -3556,7 +3558,7 @@ void uiRender(const Runtime& runtime) {
     setLabel(notice, runtime.lastResult != Result::Ok ? "切换未完成，请重试"
         : app==App::Settings&&model.settingsPage==SettingsPage::City ? model.cityStatus()
         : wakeNote ? wakeNotes[model.wakeRow%4] : model.lastNotice);
-    if(app==App::Chat){char status[192];snprintf(status,sizeof(status),"%s音量 %u%%",model.live&&*model.liveLines[2]?model.liveLines[2]:"",model.volume);setLabel(lines[0],status);}
+    if(voiceChat(app)){char status[192];snprintf(status,sizeof(status),"%s音量 %u%%",model.live&&*model.liveLines[2]?model.liveLines[2]:"",model.volume);setLabel(lines[0],status);}
     if(showDashboard){visible(value,false);for(auto* line:lines)visible(line,false);}
     renderConnection(runtime);
     lv_timer_handler();lv_refr_now(display);trackUiMemory();

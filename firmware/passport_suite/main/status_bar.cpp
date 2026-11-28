@@ -8,6 +8,7 @@ namespace passport {
 namespace {
 constexpr uint32_t bg=0x021018,green=0x4bffc4,white=0xeaf4ff,line=0x103d51;
 lv_obj_t *root,*network,*battery;
+bool batteryShown{};  // a 0 from a waking gauge is not a reading; keep the outline and % off until a percent arrives
 uint32_t drawnKey=UINT32_MAX;  // inputs the draw callback last painted
 const Runtime* current;
 void rect(lv_layer_t* layer,int x,int y,int w,int h,uint32_t color,int radius=0,uint32_t border=0){
@@ -27,8 +28,10 @@ void draw(lv_event_t* event){
         for(int n=0;n<4;++n)rect(layer,10+n*6,27-(n+1)*4,4,(n+1)*4,n<bars?green:line,1);
     }else if(m.pppConnected){rect(layer,11,10,16,12,green,2);stroke(layer,19,23,19,28);stroke(layer,15,28,23,28);}
     else{stroke(layer,19,8,19,29);stroke(layer,19,8,26,14);stroke(layer,26,14,12,24);stroke(layer,12,13,26,24);stroke(layer,26,24,19,29);}
-    rect(layer,206,10,23,13,bg,2,white);rect(layer,229,14,3,5,white,1);
-    if(m.batteryKnown&&m.batteryPercent)rect(layer,209,13,std::max(1,int(m.batteryPercent)*17/100),7,m.batteryPercent<=15?0xff6868:green,1);
+    if(m.batteryKnown&&(m.batteryPercent||batteryShown)){
+        rect(layer,206,10,23,13,bg,2,white);rect(layer,229,14,3,5,white,1);
+        if(m.batteryPercent)rect(layer,209,13,std::max(1,int(m.batteryPercent)*17/100),7,m.batteryPercent<=15?0xff6868:green,1);
+    }
 }
 }
 lv_obj_t* statusBarInit(lv_obj_t* screen){
@@ -48,7 +51,8 @@ void statusBarRender(const Runtime& runtime){
         else snprintf(timer,sizeof(timer),LV_SYMBOL_BELL " %lu:%02lu",static_cast<unsigned long>(left/60),static_cast<unsigned long>(left%60));
         connection=timer;}
     if(strcmp(lv_label_get_text(network),connection)){lv_label_set_text(network,connection);lv_obj_set_style_text_color(network,lv_color_hex(*timer?0xffb454:green),0);}
-    char text[12];if(m.batteryKnown)snprintf(text,sizeof(text),"%u%%",m.batteryPercent);else snprintf(text,sizeof(text),"--%%");
+    if(m.batteryKnown&&m.batteryPercent)batteryShown=true;
+    char text[12]="";if(m.batteryKnown&&(m.batteryPercent||batteryShown))snprintf(text,sizeof(text),"%u%%",m.batteryPercent);
     if(strcmp(lv_label_get_text(battery),text))lv_label_set_text(battery,text);
     const int rssi=m.wifiSignalKnown?(m.wifiRssi>=-55?4:m.wifiRssi>=-67?3:m.wifiRssi>=-75?2:1):0;
     const uint32_t key=m.wifiConnected|m.pppConnected<<1|m.bleConnected<<2|m.batteryKnown<<3|rssi<<4|uint32_t(m.batteryPercent)<<8;

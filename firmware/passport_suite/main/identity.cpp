@@ -4,6 +4,7 @@
 #include "esp_rom_crc.h"
 #include <algorithm>
 #include <atomic>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 
@@ -35,8 +36,17 @@ const esp_partition_t* region() {
     return part && part->size >= kIdentityBytes ? part : nullptr;
 }
 bool headerValid(const IdentityHeader& h) {
+    static_assert(offsetof(IdentityHeader, number) == 304 && sizeof(IdentityHeader) == 320);
     return !memcmp(h.magic, "PPID", 4) && h.version == 1 && memchr(h.name, 0, sizeof(h.name))
         && memchr(h.title, 0, sizeof(h.title)) && memchr(h.motto, 0, sizeof(h.motto));
+}
+// Cards saved before the number field have no text here. Keep the on-screen default.
+bool storedNumber(const char* text, size_t size) {
+    const void* end = memchr(text, 0, size);
+    if (!end || end == text) return false;
+    for (const char* p = text; p != end; ++p)
+        if (static_cast<unsigned char>(*p) < 0x20) return false;
+    return true;
 }
 // Reads through the flash API, so it is safe while the UI keeps its mapping.
 bool storedValid(const esp_partition_t* part, IdentityHeader& header) {
@@ -50,6 +60,12 @@ bool storedValid(const esp_partition_t* part, IdentityHeader& header) {
     return crc == header.crc;
 }
 }
+void identityDeviceNumber(char* out, size_t size) {
+    uint8_t mac[6]{};
+    if (!out || !size) return;
+    out[0] = 0;
+    if (esp_read_mac(mac, ESP_MAC_WIFI_STA) == ESP_OK) snprintf(out, size, "AP-%02X%02X%02X", mac[3], mac[4], mac[5]);
+}
 uint32_t identityRevision() { return revision.load(); }
 bool identityBusy() { return busy.load(); }
 const Identity& identity() {
@@ -57,8 +73,7 @@ const Identity& identity() {
     if (current == loadedRevision) return loaded;
     if (mapped) { esp_partition_munmap(mapping); mapped = false; }
     loaded = {};
-    uint8_t mac[6]{};
-    if (esp_read_mac(mac, ESP_MAC_WIFI_STA) == ESP_OK) snprintf(loaded.number, sizeof(loaded.number), "AP-%02X%02X%02X", mac[3], mac[4], mac[5]);
+    identityDeviceNumber(loaded.number, sizeof(loaded.number));
     // An upload in progress keeps the old revision: reload once it finishes.
     if (busy) { loaded.busy = true; loadedRevision = current; return loaded; }
     loadedRevision = current;
@@ -72,6 +87,7 @@ const Identity& identity() {
     // Text is copied so labels never read flash that a later upload rewrites.
     memcpy(loaded.name, header.name, sizeof(loaded.name)); memcpy(loaded.title, header.title, sizeof(loaded.title));
     memcpy(loaded.motto, header.motto, sizeof(loaded.motto));
+    if (storedNumber(header.number, sizeof(header.number))) memcpy(loaded.number, header.number, sizeof(loaded.number));
     loaded.valid = true; loaded.hasAvatar = header.flags & 1; loaded.hasPhoto = header.flags & 2;
     image(loaded.avatar, bytes + kIdentityAvatarOffset, kAvatarWidth, kAvatarHeight, LV_COLOR_FORMAT_RGB565A8, kAvatarWidth * kAvatarHeight * 3);
     image(loaded.photo, bytes + kIdentityPhotoOffset, kPhotoWidth, kPhotoHeight, LV_COLOR_FORMAT_RGB565, kPhotoWidth * kPhotoHeight * 2);

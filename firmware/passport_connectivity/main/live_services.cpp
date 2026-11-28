@@ -96,6 +96,9 @@ void LiveServices::init(httpd_handle_t server) {
     setenv("TZ",runtime_.settings().timezone,1); tzset();
 #ifdef PASSPORT_DEVICE
     if(CityZone zone;mediaLoad("zone",zone))applyCityZone(zone.offset);  // the chosen city's, saved by the weather fetch
+    WeatherReading cached{};bool clock=false;native_->restoreHome(cached,clock);
+    if(cached.known)model.weatherReading=cached;
+    if(clock)model.clockValid=true;
 #endif
 }
 esp_err_t LiveServices::snapshot(httpd_req_t* request) {
@@ -339,6 +342,13 @@ int LiveServices::control(void* value) {
 }
 void LiveServices::action(Key key) {
     const auto active=runtime_.active();
+#ifdef PASSPORT_DEVICE
+    if(voiceChat(active)&&native_&&native_->approvalPending()){
+        if(key==Key::Confirm)request("allow");
+        else if(key==Key::Down)request("deny");
+        return;
+    }
+#endif
     // 语音指令: any short key turns down a delete 小智 asked (Confirm then goes on to say another phrase).
     if(active==App::Voice&&dropAsk_.page!=App::Count){dropAsk_={};runtime_.model.voiceDropAsk=false;copy(runtime_.model.lastNotice,"已取消删除");voiceAt_=esp_timer_get_time()/1000000;if(key!=Key::Confirm)return;}
     if(active==App::Focus) { persistFocus(); return; }
@@ -400,7 +410,7 @@ void LiveServices::action(Key key) {
     // On the 预警 tab Confirm steps through the warnings' texts instead (Runtime::key).
     const bool warningsShown=active==App::Forecast&&runtime_.model.forecastView==3&&runtime_.model.page.forecast.warnings&&runtime_.model.page.forecast.warnings!=0xff;
     if(key==Key::Confirm&&!warningsShown&&(active==App::Home||active==App::Monitor||active==App::Codex||active==App::News||active==App::Rate||active==App::History||active==App::Quake||active==App::Hacker||active==App::Forecast||active==App::Typhoon))request("refresh");
-    if(key==Key::Confirm && (active==App::Chat||active==App::Dictation||active==App::Radio)) request("toggle");
+    if(key==Key::Confirm && (voiceChat(active)||active==App::Dictation||active==App::Radio)) request("toggle");
     // 语音笔记: Confirm on the 录音 row starts listening, and while listening ends it (Runtime::key leaves both alone).
     const auto& m=runtime_.model;
     if(key==Key::Confirm&&active==App::Memo&&m.livePhase!=LivePhase::Error&&(m.voiceBusy()||(!m.memoDetail&&!m.memoIndex)))request("toggle");
@@ -619,9 +629,10 @@ bool LiveServices::tick(uint64_t now) {
                   && (number(json,"request")==pending_ || (!pending_ && cJSON_IsTrue(field(json,"stream")) && number(json,"request")==accepted_))) {
             const bool wasListening=model.listening(),wasBusy=model.voiceBusy();
             copy(model.liveValue,string(json,"value")); copy(model.liveState,string(json,"state"));
+            if(message.native&&voiceChat(active))model.approvalAsk=!strcmp(model.liveState,"确认允许，下键取消");
             // Actual user speech is input; UI updates and assistant heartbeats are not.
             const auto turn=number(json,"speech_turn",0);
-            const bool spoke=message.native&&active==App::Chat&&turn>lastSpeechTurn_&&turn<=UINT32_MAX;
+            const bool spoke=message.native&&voiceChat(active)&&turn>lastSpeechTurn_&&turn<=UINT32_MAX;
             if(spoke){lastSpeechTurn_=static_cast<unsigned>(turn);runtime_.wake(now);}
             model.livePhase=!strcmp(string(json,"phase"),"loading")?LivePhase::Loading:!strcmp(string(json,"phase"),"error")?LivePhase::Error:LivePhase::Ready;
             if(message.native)copy(model.connectionState,string(json,"state"));
@@ -633,7 +644,7 @@ bool LiveServices::tick(uint64_t now) {
             if(active==App::Codex && *string(json,"notice")) { runtime_.codexNotice(string(json,"notice")); ++noticeCount_; }
             const auto* lines=field(json,"lines");
             for(unsigned i=0;i<4;++i) { const auto* line=cJSON_GetArrayItem(lines,i); copy(model.liveLines[i],cJSON_IsString(line) ? line->valuestring : ""); }
-            if(message.native&&active==App::Chat&&turn>=0&&turn<=UINT32_MAX)model.chatRecord(static_cast<unsigned>(turn),model.liveLines[0],model.liveLines[1]);
+            if(message.native&&voiceChat(active)&&turn>=0&&turn<=UINT32_MAX)model.chatRecord(static_cast<unsigned>(turn),model.liveLines[0],model.liveLines[1]);
             if(active==App::Feishu&&!message.native&&cJSON_IsObject(field(json,"feishu"))){
                 const auto* o=field(json,"feishu");auto& v=model.page.feishu;v.count=0;const cJSON* item;
                 v.mode=std::clamp(number(o,"mode",0),0.0,2.0);v.today=std::clamp(number(o,"today",0),0.0,65535.0);copy(v.error,string(o,"error"));copy(v.note,string(o,"note"));
@@ -686,7 +697,11 @@ bool LiveServices::tick(uint64_t now) {
                 const auto* w=field(json,"weather");
                 const auto decimal=[&](const char* key){const auto* v=field(w,key);return cJSON_IsNumber(v)?v->valuedouble:NAN;};
                 if(cJSON_IsObject(w)&&model.weatherReading.update(string(w,"city"),string(w,"condition"),decimal("temperature"),decimal("minimum"),decimal("maximum"),decimal("humidity"),decimal("code"),decimal("aqi"))){
-                    auto& r=model.weatherReading;copy(r.warning,string(w,"warn"));r.warningLevel=*r.warning?int8_t(std::clamp(number(w,"warn_level",-1),-1.0,3.0)):-1;}
+                    auto& r=model.weatherReading;copy(r.warning,string(w,"warn"));r.warningLevel=*r.warning?int8_t(std::clamp(number(w,"warn_level",-1),-1.0,3.0)):-1;
+#ifdef PASSPORT_DEVICE
+                    if(native_)native_->rememberHome(r,false);
+#endif
+                }
             }
             const auto epoch=number(json,"epoch");
             if(epoch>1700000000 && epoch<4102444800) { timeval stamp{static_cast<time_t>(epoch),0}; settimeofday(&stamp,nullptr); model.clockValid=true; }
@@ -1049,6 +1064,11 @@ bool LiveServices::nativeOnline()const{
     return native_&&native_->online();
 #else
     return false;
+#endif
+}
+void LiveServices::rememberHome(){
+#ifdef PASSPORT_DEVICE
+    if(native_)native_->rememberHome(runtime_.model.weatherReading,true);
 #endif
 }
 bool LiveServices::stopAudio(){

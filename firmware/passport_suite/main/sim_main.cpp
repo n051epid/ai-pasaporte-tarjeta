@@ -117,7 +117,7 @@ void domainTests(Runtime& runtime) {
     puts("CASE_PASS foreground_only_timer_pause_notifications");
 }
 void settingsTests(Runtime& runtime){
-    CHECK(kFunctions.size()==48&&kFunctions.back()==App::Settings&&kFunctions[0]==App::Chat);
+    CHECK(kFunctions.size()==49&&kFunctions.back()==App::Settings&&kFunctions[0]==App::Chat);
     // Physical long-confirm emits Back: each step must follow the hierarchy.
     for(auto app:kFunctions){
         CHECK(runtime.switchTo(app)==Result::Ok);runtime.model.settingsPage=SettingsPage::List;
@@ -157,9 +157,9 @@ void settingsTests(Runtime& runtime){
     runtime.key(Key::Confirm,14);runtime.key(Key::Down,15);runtime.key(Key::Confirm,16);CHECK(runtime.model.volume==volume);
     // 自动息屏: Confirm on the time row changes it in place (long Confirm cancels); the second row is 连电脑时常亮.
     runtime.key(Key::Down,17);runtime.key(Key::Confirm,18);CHECK(runtime.model.settingsPage==SettingsPage::Idle&&runtime.model.idleRow==0);
-    runtime.key(Key::Confirm,18);runtime.key(Key::Up,19);runtime.key(Key::Confirm,20);CHECK(runtime.settings().idleSeconds==420&&runtime.model.idleRow==0&&runtime.model.settingsPage==SettingsPage::Idle);
-    runtime.key(Key::Confirm,21);runtime.key(Key::Down,22);runtime.key(Key::Back,22);CHECK(runtime.settings().idleSeconds==420&&runtime.model.settingsValue==7&&runtime.model.settingsPage==SettingsPage::Idle);
-    runtime.key(Key::Confirm,23);runtime.key(Key::Down,23);runtime.key(Key::Confirm,23);CHECK(runtime.settings().idleSeconds==360);
+    runtime.key(Key::Confirm,18);runtime.key(Key::Up,19);runtime.key(Key::Confirm,20);CHECK(runtime.settings().idleSeconds==240&&runtime.model.idleRow==0&&runtime.model.settingsPage==SettingsPage::Idle);
+    runtime.key(Key::Confirm,21);runtime.key(Key::Down,22);runtime.key(Key::Back,22);CHECK(runtime.settings().idleSeconds==240&&runtime.model.settingsValue==4&&runtime.model.settingsPage==SettingsPage::Idle);
+    runtime.key(Key::Confirm,23);runtime.key(Key::Down,23);runtime.key(Key::Confirm,23);CHECK(runtime.settings().idleSeconds==180);
     CHECK(runtime.model.usbAwake);runtime.key(Key::Down,23);CHECK(runtime.model.idleRow==1);
     runtime.key(Key::Confirm,23);CHECK(!runtime.model.usbAwake&&SettingsStore::loadByte("usb_dim")==1);uiRender(runtime);uiCapture("settings_idle_usb");
     runtime.key(Key::Confirm,23);CHECK(runtime.model.usbAwake&&SettingsStore::loadByte("usb_dim")==0);
@@ -225,10 +225,10 @@ void powerTests(Runtime& runtime) {
     runtime.suspended(true);
     CHECK(runtime.power(1000001) == Power::Awake);
     runtime.connection(false, 100);
+    CHECK(runtime.power(279) == Power::Awake);
+    CHECK(runtime.power(280) == Power::DeepSleepIntent);
+    runtime.key(Key::Up, 280);
     CHECK(runtime.power(459) == Power::Awake);
-    CHECK(runtime.power(460) == Power::DeepSleepIntent);
-    runtime.key(Key::Up, 460);
-    CHECK(runtime.power(819) == Power::Awake);
     runtime.flashBusy(true); CHECK(runtime.power(1000) == Power::Awake);
     runtime.flashBusy(false);
     CHECK(runtime.switchTo(App::Radio) == Result::Ok);

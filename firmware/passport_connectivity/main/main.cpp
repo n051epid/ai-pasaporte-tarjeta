@@ -92,9 +92,20 @@ QueueHandle_t commands;
 bool dirty = true;
 bool restoreBleAfterAudio = false;
 bool wifiInitialized = false;
-// WiFi and BLE share one radio. Awake WiFi takes half of every 100 ms period, too little for 语音输入 audio, so
-// while BLE runs WiFi stays connected but sleeps between beacons, leaving the radio to BLE.
-int wifiPowerSave(){return esp_wifi_set_ps(bt?WIFI_PS_MIN_MODEM:WIFI_PS_NONE);}
+// WiFi and BLE share one radio. Full-power WiFi takes half of every 100 ms, too little for 语音输入, so BLE
+// keeps modem sleep. A live voice call, radio, podcast, or walkie needs the radio awake. Otherwise the
+// station stays connected and sleeps between beacons.
+int wifiPowerSave(){
+    const auto app=runtime.active();
+    const bool stream=!bt&&((live.nativeBusy()&&(voiceChat(app)||app==App::Radio||app==App::Podcast))
+        ||(app==App::Walkie&&(runtime.model.walkieTalk||runtime.model.walkiePhase==2))||runtime.model.walkieListen);
+    const auto mode=stream?WIFI_PS_NONE:WIFI_PS_MIN_MODEM;
+    static wifi_ps_type_t applied{};static bool chosen{};
+    if(chosen&&applied==mode)return ESP_OK;
+    const int rc=esp_wifi_set_ps(mode);
+    if(!rc){applied=mode;chosen=true;}
+    return rc;
+}
 #ifdef PASSPORT_DEVICE
 WifiPortal& wifiPortal=startupObject<WifiPortal>();
 SystemSettings pendingWifi;
@@ -900,7 +911,7 @@ int execute(const char* name) {
             if(!board::setBrightness(page==SettingsPage::Brightness?runtime.model.settingsValue:settings.brightness))return -10;
             if(runtime.model.volume!=volumeBefore&&!board::setVolume(runtime.model.volume)){runtime.model.volume=volumeBefore;strcpy(runtime.model.lastNotice,"保存失败，请重试");return -10;}
         }
-        if((previous==App::Chat||previous==App::Radio||previous==App::Podcast||previous==App::Walkie)&&(!strcmp(name,"up")||!strcmp(name,"down"))&&!board::setVolume(runtime.model.volume)){runtime.model.volume=board::volume();return -10;}
+        if((voiceChat(previous)||previous==App::Radio||previous==App::Podcast||previous==App::Walkie)&&(!strcmp(name,"up")||!strcmp(name,"down"))&&!board::setVolume(runtime.model.volume)){runtime.model.volume=board::volume();return -10;}
         if(previous==App::Slides&&(!strcmp(name,"up")||!strcmp(name,"down")||!strcmp(name,"ok"))){runtime.model.slidesFailed=!sendSlideKey(runtime.model.slidesLast);if(runtime.model.slidesFailed)return -7;}
 #endif
         if(!strcmp(name,"ok")) live.action(Key::Confirm);
@@ -924,8 +935,10 @@ void initMenuHttp(httpd_handle_t server){
         }
         auto& out=menuHttpBuffer;int status=404;
         if(!strcmp(request->uri,"/menu"))status=menuService.request(nullptr,out,sizeof(out));
-        constexpr char prefix[]="/menu/catalog?group=";
-        if(!strncmp(request->uri,prefix,sizeof(prefix)-1)){const char* group=request->uri+sizeof(prefix)-1;status=group[0]>='0'&&group[0]<='9'&&!group[1]?MenuService::catalog(group[0]-'0',out,sizeof(out)):400;}
+        char query[32]{},group[4]{};
+        const bool catalog=!strncmp(request->uri,"/menu/catalog",13)&&(request->uri[13]==0||request->uri[13]=='?');
+        if(catalog&&httpd_req_get_url_query_str(request,query,sizeof(query))==ESP_OK&&httpd_query_key_value(query,"group",group,sizeof(group))==ESP_OK)
+            status=group[0]>='0'&&group[0]<='9'&&!group[1]?MenuService::catalog(group[0]-'0',out,sizeof(out)):400;
         if(status!=200)return httpd_resp_send_err(request,status==404?HTTPD_404_NOT_FOUND:HTTPD_400_BAD_REQUEST,"menu");
         httpd_resp_set_type(request,"application/json");return httpd_resp_sendstr(request,out);
     };
@@ -1174,7 +1187,7 @@ extern "C" void app_main() {
             nextPppStart = esp_timer_get_time() + 3000000;
         }
         char inputPairCode[7]{};uint32_t inputPairEpoch{};const bool inputPairing=board::pairCode(inputPairCode,&inputPairEpoch);
-        board::keyMode(runtime.active()==App::Chat,runtime.generation()*8+static_cast<unsigned>(runtime.model.settingsPage)+(runtime.active()==App::Menu?menuService.revision()*64:0),runtime.power(nowBoard)==Power::Awake||runtime.active()==App::Slides,inputPairEpoch,runtime.active()==App::Home&&!inputPairing);
+        board::keyMode(voiceChat(runtime.active()),runtime.generation()*8+static_cast<unsigned>(runtime.model.settingsPage)+(runtime.active()==App::Menu?menuService.revision()*64:0),runtime.power(nowBoard)==Power::Awake||runtime.active()==App::Slides,inputPairEpoch,runtime.active()==App::Home&&!inputPairing);
         if (const char *name = board::key()) {
             char currentPairCode[7]{};uint32_t currentPairEpoch{};const bool currentPairing=board::pairCode(currentPairCode,&currentPairEpoch);
             if(inputPairing||currentPairing) {
@@ -1303,9 +1316,10 @@ extern "C" void app_main() {
         dictationBle.tick();
         runtime.poll();
         runtime.tick(esp_timer_get_time() / 1000000);
+        if(wifiInitialized)wifiPowerSave();
 #ifdef PASSPORT_DEVICE
         char nextPairCode[7]{};uint32_t nextPairEpoch{};board::pairCode(nextPairCode,&nextPairEpoch);
-        board::keyMode(runtime.active()==App::Chat,runtime.generation()*8+static_cast<unsigned>(runtime.model.settingsPage)+(runtime.active()==App::Menu?menuService.revision()*64:0),runtime.power(esp_timer_get_time()/1000000)==Power::Awake||runtime.active()==App::Slides,nextPairEpoch,runtime.active()==App::Home&&!*nextPairCode);
+        board::keyMode(voiceChat(runtime.active()),runtime.generation()*8+static_cast<unsigned>(runtime.model.settingsPage)+(runtime.active()==App::Menu?menuService.revision()*64:0),runtime.power(esp_timer_get_time()/1000000)==Power::Awake||runtime.active()==App::Slides,nextPairEpoch,runtime.active()==App::Home&&!*nextPairCode);
         uiResourcesReady(live.nativeIdle());
         // Uploads arrive on the HTTP task; redraw the card and stay awake while flash is written.
         static uint32_t identityShown=identityRevision();
@@ -1349,6 +1363,7 @@ extern "C" void app_main() {
                 const time_t todo=runtime.model.todoNextAt;if(runtime.model.clockValid&&todo>clock&&(!next||todo<next))next=todo;
                 board::wakeAfter(next?static_cast<uint32_t>(std::max<time_t>(1,next-clock>600?next-clock-300:next-clock)):0);
                 if(wifiInitialized&&!sleepWifiStopped){wifiRetryBudget=0;wifiRetryAt=0;esp_wifi_stop();sleepWifiStopped=true;}
+                live.rememberHome();
                 board::power(2);
             }
         }else{

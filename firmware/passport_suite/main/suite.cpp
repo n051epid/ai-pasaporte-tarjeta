@@ -72,6 +72,7 @@ constexpr Profile kProfiles[] = {
     {"book", "电子书", 0, false, false},
     {"health", "健康记录", 0, false, false, "健康"},
     {"train", "高铁查询", 0, false, false, "高铁"},
+    {"black-dove", "黑鸽语音", 88 * 1024, true, false},
 };
 static_assert(std::size(kProfiles) == static_cast<unsigned>(App::Count));
 }
@@ -1548,7 +1549,7 @@ Result Runtime::switchTo(App target, bool failAlloc, bool failStart) {
     if (target == App::Podcast) model.podcastPlayer = model.podcastEpisodes = false;
     if (target == App::Radio || target == App::Podcast) { model.mediaTimer = 0; model.mediaUntil = 0; }
     if (target == App::Radio) model.radioList = model.radioPlay = model.radioArea = 0;
-    if (target == App::Chat) { model.chatCount = 0; model.chatTurn = 0; model.chatSentence[0] = 0; ++model.chatRevision; }
+    if (voiceChat(target)) { model.chatCount = 0; model.chatTurn = 0; model.chatSentence[0] = 0; ++model.chatRevision; }
     return lastResult = Result::Ok;
 }
 void Runtime::key(Key key, uint64_t now) {
@@ -2050,7 +2051,7 @@ void Runtime::key(Key key, uint64_t now) {
     } else {
         if (key == Key::Confirm) model.action(active_, now);
         if(active_==App::Focus&&(key==Key::Up||key==Key::Down))model.selectFocus(key==Key::Up?-1:1);
-        if((active_==App::Chat||active_==App::Radio)&&(key==Key::Up||key==Key::Down))model.volume=static_cast<uint8_t>(std::clamp(int(model.volume)+(key==Key::Up?5:-5),0,100));
+        if((voiceChat(active_)||active_==App::Radio)&&!model.approvalAsk&&(key==Key::Up||key==Key::Down))model.volume=static_cast<uint8_t>(std::clamp(int(model.volume)+(key==Key::Up?5:-5),0,100));
     }
 }
 // 收音机/播客: long Down steps the sleep timer (白噪音's choices); it counts from now, LiveServices stops the stream.
@@ -2310,7 +2311,7 @@ Power Runtime::automaticPower(uint64_t now) const {
     if ((connected_ && model.usbAwake) || flashBusy_ || quarantined_ || active_ == App::Alert || active_ == App::Torch || (active_ == App::Status && model.status.awake) || (active_ == App::Alarm && model.alarmRinging) || (active_ == App::Todo && model.todoRinging)
         || (active_ == App::Sound && model.soundRunning) || (active_ == App::Walkie && (model.walkieTalk || model.walkiePhase == 2))) return Power::Awake;
     (void)suspended_; // USB suspend alone must not destroy an enumerated session.
-    const auto idle = settings_ ? settings_->idleSeconds : 360;
+    const auto idle = settings_ ? settings_->idleSeconds : 180;
     if (!idle || now - lastInput_ < idle || now - unpluggedAt_ < idle) return Power::Awake;
     // An open audio page or a BLE connection is not user activity.
     // Nor is a quiet stretch of a talk: the PPT page keeps its computer link with the screen off, and so does

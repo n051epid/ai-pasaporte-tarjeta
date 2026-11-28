@@ -112,13 +112,16 @@ class NativeServices {
     // XiaoZhi's settings check (OTA) for a device without the old firmware's identity: the server address and token,
     // after showing an activation code and waiting until the user binds it. xiaozhiPost returns the HTTP status or -1.
     int xiaozhiPost(const char* url,const uint8_t* mac,const char* client,const char* body,char* output,size_t capacity);
-    bool cloudIdentity(const uint8_t* mac,const char* client,char* url,size_t urlSize,char* token,size_t tokenSize,bool probe);
+    bool cloudIdentity(const uint8_t* mac,const char* client,char* url,size_t urlSize,char* token,size_t tokenSize,bool probe,const char* ota,const char* title);
     // offset > 0 asks for the rest of the file from that byte (HTTP Range); a server may still send all of it (200).
     // secure allows HTTPS, for a task with the stack for a TLS handshake (中英翻译's 32 KiB).
     esp_http_client_handle_t openStream(const char* url,int timeoutMs=3000,uint32_t offset=0,bool secure=false);
     void publish(const Job&,const char*,const char* phase="ready",const char* value="",const char* const* lines=nullptr);
     void status(const char* state,const char* phase="ready");
     bool text(const char* type,const char* state=nullptr,const char* mode=nullptr);
+    void replyApproval(bool allow);
+    std::atomic<bool> approvalOn_{};
+    char approvalId_[48]{};
     bool controlAudio(uint8_t);void beginListen(bool interrupted=false);void toggleChat();void endListen();void closeSocket();
 public:
     NativeServices(AudioPipe& audio,Reply reply,void* context);
@@ -127,6 +130,7 @@ public:
     void cancel(uint32_t generation){desired_=generation;pendingReady_=false;}
     void poll();
     bool idle()const{return task_==nullptr;}
+    bool approvalPending()const{return approvalOn_.load();}
     const char* memoHeard()const{return memoHeard_.load();}  // "" when nothing was heard
     void memoTaken(){memoHeard_=nullptr;}
     void askModel(){askModel_=true;}  // before memoTaken()
@@ -147,5 +151,8 @@ public:
     bool allowLocation(bool);
     void cityName(char*,size_t)const;  // the city set, as Settings shows it ("" when none)
     void snapshot(char*,size_t)const;
+    // Last online home clock and weather. Sleep and a failed refresh keep showing it; the next successful fetch replaces it.
+    void rememberHome(const WeatherReading& weather,bool force);
+    void restoreHome(WeatherReading& weather,bool& clockValid);
 };
 }

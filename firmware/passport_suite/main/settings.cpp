@@ -423,7 +423,14 @@ bool MemoStore::remove(unsigned position) {
 }
 bool SettingsStore::loadOrCreate(SystemSettings& settings, bool& created) {
     created = !load(settings);
-    return !created || save(settings);
+    if(created) return save(settings);
+    // Devices saved before the default became 3 minutes still have 6. Move that once; a later choice of 6 stays.
+    if(loadByte("idle3")!=1){
+        if(settings.idleSeconds==360) settings.idleSeconds=180;
+        save(settings);
+        saveByte("idle3",1);
+    }
+    return true;
 }
 // 电子书 (BookStore in settings.hpp). Nothing is cached, to spare RAM: the meta is read from NVS each time. Only the
 // computer's requests write it (one at a time, over USB on the httpd task or Bluetooth on the main loop); the place read
