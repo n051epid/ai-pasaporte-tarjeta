@@ -1,0 +1,13 @@
+menu "AI Passport Black Dove"
+
+config PASSPORT_BLACK_DOVE_OTA_URL
+    string "Black Dove OTA URL"
+    default "https://aipassport.soloworks.online/xiaozhi/ota/"
+    help
+        HTTPS OTA endpoint for the Black Dove voice app (must end with /).
+        Self-hosters: set this to your own reverse-proxied xiaozhi-server
+        OTA path, e.g. https://passport.example.com/xiaozhi/ota/
+        Rebuild and flash after changing. The on-device activation hint
+        shows the host taken from this URL.
+
+endmenu

@@ -36,13 +36,23 @@ namespace passport {
 namespace {
 // XiaoZhi's settings check, as its own firmware calls it (CONFIG_OTA_URL); "activate" is appended to poll a binding.
 constexpr char kXiaozhiOta[]="https://api.tenclass.net/xiaozhi/ota/";
-constexpr char kBlackDoveOta[]="https://aipassport.soloworks.online/xiaozhi/ota/";
+#ifndef CONFIG_PASSPORT_BLACK_DOVE_OTA_URL
+#define CONFIG_PASSPORT_BLACK_DOVE_OTA_URL "https://aipassport.soloworks.online/xiaozhi/ota/"
+#endif
+constexpr const char* kBlackDoveOta=CONFIG_PASSPORT_BLACK_DOVE_OTA_URL;
 const cJSON* item(const cJSON* j,const char* k){return cJSON_GetObjectItemCaseSensitive(j,k);}
 const char* str(const cJSON* j,const char* k){const auto* v=item(j,k);return cJSON_IsString(v)?v->valuestring:"";}
 double num(const cJSON* j,const char* k){const auto* v=item(j,k);return cJSON_IsNumber(v)?v->valuedouble:NAN;}
 template<size_t N> void copy(char(&to)[N],const char* from){size_t n=std::min(strlen(from),N-1);while(n&&(static_cast<unsigned char>(from[n])&0xc0)==0x80)--n;memcpy(to,from,n);to[n]=0;}
 struct Json{cJSON* value{};~Json(){cJSON_Delete(value);}Json()=default;explicit Json(cJSON* v):value(v){};Json(const Json&)=delete;Json& operator=(const Json&)=delete;};
 bool nvsString(nvs_handle_t h,const char* key,char* out,size_t capacity){size_t n=capacity;return nvs_get_str(h,key,out,&n)==ESP_OK&&n>1&&n<=capacity;}
+// Host of an https:// OTA URL for the Black Dove activation hint (no path, no port).
+void otaHost(const char* ota,char* out,size_t capacity){
+    if(!out||!capacity)return;out[0]=0;if(!ota||!*ota)return;
+    const char* p=ota;if(!strncmp(p,"https://",8))p+=8;else if(!strncmp(p,"http://",7))p+=7;
+    const char* end=p;while(*end&&*end!='/'&&*end!=':')++end;
+    const size_t n=std::min(size_t(end-p),capacity-1);memcpy(out,p,n);out[n]=0;
+}
 // Curly quotes and dashes become ASCII so the English font has every glyph.
 void asciiPunctuation(char* text){for(char* c=text;*c;++c)if(!strncmp(c,"\xe2\x80",2)&&c[2]){const char m=c[2];memmove(c+1,c+3,strlen(c+3)+1);*c=m=='\x98'||m=='\x99'?'\'':m=='\x9c'||m=='\x9d'?'"':'-';}}
 // In place: "%3F" -> "?" (Open Trivia DB's url3986 encoding).
@@ -805,7 +815,8 @@ bool NativeServices::cloudIdentity(const uint8_t* mac,const char* client,char* u
         // Two XiaoZhi devices, each bound once under an agent: the chat, and the one only for speech-to-text.
         // The page shows any "验证码 " state full screen with lines[0] (renderConnection in ui.cpp).
         char state[40];snprintf(state,sizeof(state),transcribing()?"识别小智 验证码 %s":"验证码 %s",number);
-        const char* lines[]{transcribing()?"语音识别用的第 2 个小智：在 xiaozhi.me 新建一个智能体，添加此设备":blackDove?"在 aipassport.soloworks.online 输入上面的验证码":"注册登录 xiaozhi.me，在智能体里添加设备，输入上面的验证码","","",""};
+        char host[64]{},hint[96]{};if(blackDove){otaHost(ota,host,sizeof(host));snprintf(hint,sizeof(hint),"在 %s 输入上面的验证码",*host?host:"管理后台");}
+        const char* lines[]{transcribing()?"语音识别用的第 2 个小智：在 xiaozhi.me 新建一个智能体，添加此设备":blackDove?hint:"注册登录 xiaozhi.me，在智能体里添加设备，输入上面的验证码","","",""};
         const auto until=esp_timer_get_time()+std::max(60.0,std::min(600.0,num(activation,"timeout_ms")/1000))*1000000;
         publish(current_,state,transcribing()?"error":"loading",transcribing()?"":title,lines);
         int result=202;

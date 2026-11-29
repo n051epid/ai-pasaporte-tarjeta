@@ -3477,7 +3477,7 @@ void uiRender(const Runtime& runtime) {
     setLabel(value, "");
     for (int i = 0; i < kRows; ++i) visible(rows[i], settingsList||(wifiList&&i<=model.wifiSavedCount));
     for(unsigned i=0;i<4;++i)setLabel(lines[i],"");
-    if(lines[1])setTextFont(lines[1],LV_FONT_DEFAULT,0);  // 联系开发者 shows the email in a smaller Latin font
+    if(lines[1])setTextFont(lines[1],LV_FONT_DEFAULT,0);
     if(settingsList){
         char values[kRows][48];
         strcpy(values[0],model.wifiConnected?"已连接":"未连接");
@@ -3636,11 +3636,10 @@ void uiRender(const Runtime& runtime) {
                 }
                 setLabel(lines[2],"确认后立即生效");setLabel(lines[3],"英文版仍有部分中文");
             }else if(page==SettingsPage::Contact){
-                // A read-only card: the developer's WeChat and email, and a thank-you.
+                // A read-only card: WeChat official account and a thank-you (no email).
                 setLabel(heading,"联系开发者");setLabel(value,"感谢使用！");
-                setLabel(lines[0],"微信：Kevin-CJM");
-                setTextFont(lines[1],&lv_font_montserrat_14,0);setLabel(lines[1],"cjm_success@hotmail.com");setTextColor(lines[1],lv_color_hex(kText),0);
-                setLabel(lines[2],"有问题或建议，欢迎来聊");setLabel(lines[3],"谢谢支持，祝使用愉快");
+                setLabel(lines[0],"公众号：SoloWorks");
+                setLabel(lines[1],"有问题或建议，欢迎来聊");setLabel(lines[2],"谢谢支持，祝使用愉快");setLabel(lines[3],"");
             }else if(number){
                 setLabel(heading,page==SettingsPage::Brightness?"屏幕亮度":"默认音量");
                 char text[16];snprintf(text,sizeof(text),"%lu%%",static_cast<unsigned long>(model.settingsValue));setLabel(value,text);

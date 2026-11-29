@@ -1,0 +1,29 @@
+# Copy to your xiaozhi-server data dir as config.yaml and fill in secrets.
+# Do not commit the filled file.
+
+server:
+  # Public origin that the badge reaches (your reverse-proxied domain).
+  # OTA path the firmware uses: https://<your-domain>/xiaozhi/ota/
+  ip: 0.0.0.0
+  port: 8000
+
+selected_module:
+  ASR: XiaozhiASR
+  LLM: HermesLLM
+
+ASR:
+  XiaozhiASR:
+    type: xiaozhi_fallback
+    # Badge STA MAC (lowercase, colon-separated). Used by online ASR fallback.
+    device_mac: "aa:bb:cc:dd:ee:ff"
+    output_dir: tmp/
+
+LLM:
+  HermesLLM:
+    type: openai
+    # OpenAI-compatible Hermes (or other) endpoint
+    base_url: "http://127.0.0.1:11434/v1"
+    model_name: "black-dove"
+    api_key: "CHANGE_ME"
+    # Enables device-side approval prompts (overlay openai.py / connection.py)
+    device_approval: true

@@ -83,3 +83,6 @@ CONFIG_BT_CTRL_RUN_IN_FLASH_ONLY=y
 # Per-task CPU shares for /status?cpu (passport_cpu_report).
 CONFIG_FREERTOS_USE_TRACE_FACILITY=y
 CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y
+
+# Black Dove OTA. Self-hosters: change to your domain, then rebuild.
+CONFIG_PASSPORT_BLACK_DOVE_OTA_URL="https://aipassport.soloworks.online/xiaozhi/ota/"
