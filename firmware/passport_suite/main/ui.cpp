@@ -10,6 +10,7 @@
 #include "typhoon_map.hpp"
 #include "radio_stations.hpp"
 #include "i18n.hpp"
+#include "contact_banner.h"
 #ifdef PASSPORT_DEVICE
 #include "board.hpp"
 #endif
@@ -231,7 +232,7 @@ lv_obj_t *chatRoot,*chatLabels[6];
 lv_obj_t *topBar,*footerRoot;
 bool footerScrolling{};
 lv_obj_t *rows[kRows], *rowLabels[kRows], *rowBadges[kRows], *rowIcons[kRows], *rowValues[kRows], *lines[4];
-lv_obj_t *headingMark,*hero,*heroBadge,*heroIcon,*heroTrack,*heroFill,*detail;
+lv_obj_t *headingMark,*hero,*heroBadge,*heroIcon,*heroTrack,*heroFill,*heroBanner,*detail;
 lv_obj_t *pomoRoot,*pomoArc,*pomoTime,*pomoState,*pomoPhase,*pomoRounds,*pomoAction,*pomoActionIcon,*pomoActionText,*pomoDots[4];
 lv_obj_t *pomoTabs[3],*pomoTabText[3];
 lv_obj_t *aiView;  // AI 控制器's conversations (aiLevel 1), drawn over the quota rows
@@ -3310,7 +3311,7 @@ void uiInit() {
     quakeRoot=quizRoot=hnRoot=wifiRoot=soundRoot=nullptr;for(auto& cell:cells)cell=nullptr;
     for(unsigned i=0;i<kRows;++i)rows[i]=rowLabels[i]=rowBadges[i]=rowIcons[i]=rowValues[i]=nullptr;
     for(auto& line:lines)line=nullptr;
-    headingMark=hero=heroBadge=heroIcon=heroTrack=heroFill=detail=nullptr;
+    headingMark=hero=heroBadge=heroIcon=heroTrack=heroFill=heroBanner=detail=nullptr;
     const bool compact=voiceChat(guiApp);
     display = lv_display_create(240, 320);
     configASSERT(display);
@@ -3382,6 +3383,8 @@ void uiInit() {
         // Centred against the icon whether the value is one large line or two text lines.
         value=label(hero,0,0,132,&lv_font_montserrat_24,kAccent);lv_label_set_long_mode(value,LV_LABEL_LONG_WRAP);lv_obj_set_style_max_height(value,56,0);lv_obj_align(value,LV_ALIGN_LEFT_MID,78,-2);
         heroTrack=lv_obj_create(hero);box(heroTrack,78,74,132,6,kBorder,3);heroFill=lv_obj_create(heroTrack);box(heroFill,0,0,1,6,kAccent,3);
+        // 联系开发者: WeChat OA banner (QR + 搜 SoloWorks) replaces the icon/value row.
+        heroBanner=lv_image_create(hero);lv_image_set_src(heroBanner,&contact_banner_img);lv_obj_set_pos(heroBanner,4,4);visible(heroBanner,false);
         detail=lv_obj_create(screen);box(detail,8,172,224,94,kPanel,12);lv_obj_set_style_border_width(detail,1,0);lv_obj_set_style_border_color(detail,lv_color_hex(kBorder),0);
         for (int i = 0; i < 4; ++i){lines[i] = label(detail, 12, 4 + i * 21, 200, LV_FONT_DEFAULT, i?kMuted:kText);lv_obj_set_height(lines[i],20);}
     }
@@ -3469,8 +3472,11 @@ void uiRender(const Runtime& runtime) {
     visible(heading,!ownTitle);visible(headingMark,!ownTitle);
     visible(notice,app!=App::Focus&&!voiceChat(app)&&!showDashboard);
     if(showDashboard)renderDashboard(app,model);
+    const bool contactHero=app==App::Settings&&model.settingsPage==SettingsPage::Contact;
     visible(hero,showHero);visible(detail,showHero);visible(heroTrack,false);
-    if(showHero&&hero){
+    visible(heroBanner,showHero&&contactHero);
+    visible(heroBadge,showHero&&!contactHero);visible(heroIcon,showHero&&!contactHero);visible(value,showHero&&!contactHero);
+    if(showHero&&hero&&!contactHero){
         const auto badge=app==App::Settings?settingsBadge(model.settingsPage):appBadge(app);
         setBgColor(heroBadge,lv_color_hex(badge.color),0);setLabel(heroIcon,badge.symbol);
     }
@@ -3636,8 +3642,8 @@ void uiRender(const Runtime& runtime) {
                 }
                 setLabel(lines[2],"确认后立即生效");setLabel(lines[3],"英文版仍有部分中文");
             }else if(page==SettingsPage::Contact){
-                // A read-only card: WeChat official account and a thank-you (no email).
-                setLabel(heading,"联系开发者");setLabel(value,"感谢使用！");
+                // Upper card: WeChat OA banner; lower card: account name and thank-you (no email).
+                setLabel(heading,"联系开发者");
                 setLabel(lines[0],"公众号：SoloWorks");
                 setLabel(lines[1],"有问题或建议，欢迎来聊");setLabel(lines[2],"谢谢支持，祝使用愉快");setLabel(lines[3],"");
             }else if(number){

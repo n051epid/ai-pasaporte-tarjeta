@@ -4,6 +4,7 @@ idf_component_register(SRCS "main.cpp" "live_services.cpp" "audio_pipe.cpp" "ble
 target_compile_features(${COMPONENT_LIB} PUBLIC cxx_std_20)
 target_sources(${COMPONENT_LIB} PRIVATE "menu_service.cpp")
 target_add_binary_data(${COMPONENT_LIB} "${CMAKE_CURRENT_LIST_DIR}/../../../scripts/passport_menu.js" TEXT)
-target_sources(${COMPONENT_LIB} PRIVATE "${SUITE}/home_ui.cpp" "${SUITE}/status_bar.cpp" "${SUITE}/identity.cpp")
+target_sources(${COMPONENT_LIB} PRIVATE "${SUITE}/home_ui.cpp" "${SUITE}/status_bar.cpp" "${SUITE}/identity.cpp" "${SUITE}/contact_banner.c")
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra -Werror)
 target_compile_definitions(${COMPONENT_LIB} PRIVATE PASSPORT_SIMULATOR=1)
+target_add_binary_data(${COMPONENT_LIB} "${SUITE}/contact_banner.rgb565" BINARY)
