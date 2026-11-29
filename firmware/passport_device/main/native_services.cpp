@@ -96,6 +96,11 @@ void NativeServices::publish(const Job& job,const char* state,const char* phase,
         cJSON_AddStringToObject(d,"en",daily_.en);cJSON_AddStringToObject(d,"cn",daily_.cn);cJSON_AddStringToObject(d,"date",daily_.date);cJSON_AddNumberToObject(d,"back",daily_.back);}
     if(job.app==App::Quake&&!strcmp(phase,"ready")){auto* list=cJSON_AddArrayToObject(j.value,"quakes");
         for(unsigned i=0;i<quakeCount_;++i){const auto& q=page_.quakes[i];auto* o=cJSON_CreateObject();cJSON_AddNumberToObject(o,"at",q.at);cJSON_AddNumberToObject(o,"m",q.mag);cJSON_AddNumberToObject(o,"d",q.depth);cJSON_AddStringToObject(o,"p",q.place);cJSON_AddItemToArray(list,o);}}
+    if(job.app==App::FlightRadar&&!strcmp(phase,"ready")){const auto& v=page_.flights;auto* o=cJSON_AddObjectToObject(j.value,"radar");
+        cJSON_AddStringToObject(o,"c",v.center);auto* list=cJSON_AddArrayToObject(o,"f");
+        for(unsigned i=0;i<v.count;++i){const auto& r=v.rows[i];auto* a=cJSON_CreateObject();cJSON_AddStringToObject(a,"cs",r.callsign);cJSON_AddStringToObject(a,"t",r.type);
+            cJSON_AddStringToObject(a,"sq",r.squawk);cJSON_AddNumberToObject(a,"a",r.alt_m);cJSON_AddNumberToObject(a,"s",r.speed_kmh);cJSON_AddNumberToObject(a,"d",r.dist_km);cJSON_AddNumberToObject(a,"b",r.bearing);
+            cJSON_AddNumberToObject(a,"g",r.ground?1:0);cJSON_AddNumberToObject(a,"st",int(r.status));cJSON_AddItemToArray(list,a);}}
     if(job.app==App::Hacker&&!strcmp(phase,"ready")){auto* list=cJSON_AddArrayToObject(j.value,"stories");
         for(unsigned i=0;i<storyCount_;++i){const auto& s=page_.stories[i];auto* o=cJSON_CreateObject();cJSON_AddStringToObject(o,"t",s.title);cJSON_AddStringToObject(o,"s",s.site);cJSON_AddNumberToObject(o,"p",s.points);cJSON_AddNumberToObject(o,"c",s.comments);cJSON_AddNumberToObject(o,"at",s.at);cJSON_AddItemToArray(list,o);}}
     if(job.app==App::Quiz&&!strcmp(phase,"ready")&&page_.quiz.serial){const auto& q=page_.quiz;auto* o=cJSON_AddObjectToObject(j.value,"quiz");
@@ -236,7 +241,7 @@ void NativeServices::poll(){
     }
 }
 void NativeServices::run(void* context){auto& self=*static_cast<NativeServices*>(context);self.work();self.closeSocket();self.prerolling_=false;self.preroll_.reset();if((voiceChat(self.current_.app)&&strcmp(self.current_.operation,"probe"))||self.transcribing()||self.current_.app==App::Radio||self.current_.app==App::Podcast||self.current_.app==App::Words||self.current_.app==App::Daily||self.current_.app==App::Feishu)self.audio_.stop();self.ready_=self.listening_=self.speaking_=self.playing_=self.online_=false;self.finished_=true;vTaskSuspend(nullptr);}
-void NativeServices::work(){if(cancelled())return;if(!strcmp(current_.operation,"speak"))memo();else if(!strcmp(current_.operation,"locate"))locate();else if(current_.app==App::Home)home();else if(voiceChat(current_.app))chat();else if(current_.app==App::Radio)media();else if(current_.app==App::Podcast)podcast();else if(current_.app==App::Words)words();else if(current_.app==App::News)news();else if(current_.app==App::Rate)rates();else if(current_.app==App::History)history();else if(current_.app==App::Daily)daily();else if(current_.app==App::Quake)quake();else if(current_.app==App::Quiz)quiz();else if(current_.app==App::Hacker)hacker();else if(current_.app==App::Forecast)forecast();else if(current_.app==App::Stock)stock();else if(current_.app==App::Macro)macro();else if(current_.app==App::Typhoon)typhoon();else if(current_.app==App::Train)train();else if(current_.app==App::Hot)hot();else if(current_.app==App::Feishu)sayText();else if(transcribing())memo();stackFree_=uxTaskGetStackHighWaterMark(nullptr);}
+void NativeServices::work(){if(cancelled())return;if(!strcmp(current_.operation,"speak"))memo();else if(!strcmp(current_.operation,"locate"))locate();else if(current_.app==App::Home)home();else if(voiceChat(current_.app))chat();else if(current_.app==App::Radio)media();else if(current_.app==App::Podcast)podcast();else if(current_.app==App::Words)words();else if(current_.app==App::News)news();else if(current_.app==App::Rate)rates();else if(current_.app==App::History)history();else if(current_.app==App::Daily)daily();else if(current_.app==App::Quake)quake();else if(current_.app==App::FlightRadar)flightRadar();else if(current_.app==App::Quiz)quiz();else if(current_.app==App::Hacker)hacker();else if(current_.app==App::Forecast)forecast();else if(current_.app==App::Stock)stock();else if(current_.app==App::Macro)macro();else if(current_.app==App::Typhoon)typhoon();else if(current_.app==App::Train)train();else if(current_.app==App::Hot)hot();else if(current_.app==App::Feishu)sayText();else if(transcribing())memo();stackFree_=uxTaskGetStackHighWaterMark(nullptr);}
 // Once per boot: the clock synced (syncClock) and 小智's answer for each identity (cloudIdentity).
 namespace {bool clockTried;char cachedUrl[160],cachedToken[160];uint8_t cachedFor[6];const char* cachedOta;}
 bool NativeServices::syncClock(){
@@ -986,7 +991,7 @@ void NativeServices::chat(){
 }
 namespace {
 // The badge's tools as 小智's model sees them (MCP tools/list). Names follow XiaoZhi's own firmware.
-constexpr char kMcpTools[]=R"({"tools":[{"name":"self.audio_speaker.set_volume","description":"设置胸牌扬声器音量 0-100。「大一点/小一点」先用 self.badge.query 查「设备」读当前值，一般每次加减 10-20。","inputSchema":{"type":"object","properties":{"volume":{"type":"integer","minimum":0,"maximum":100}},"required":["volume"]}},{"name":"self.screen.set_brightness","description":"设置胸牌屏幕亮度 10-100（10 最暗，不关屏）。相对调整先查「设备」。","inputSchema":{"type":"object","properties":{"brightness":{"type":"integer","minimum":10,"maximum":100}},"required":["brightness"]}},{"name":"self.badge.open_page","description":"在胸牌上打开一个功能页面，用户想看某功能或其内容（天气、股票、新闻等）时用。","inputSchema":{"type":"object","properties":{"page":{"type":"string","enum":["首页","功能列表","小智语音","黑鸽语音","语音笔记","语音输入","中英翻译","语音记账","语音计算器","待办提醒","对讲机","AI控制器","飞书提醒","电脑状态","离座锁屏","PPT翻页","状态牌","番茄钟","闹钟","万年历","倒数日","秒表","天气预报","台风路径","地震速报","高铁查询","历史今日","汇率","自选股","宏观雷达","财经新闻","百度热榜","HackerNews","知识问答","每日一句","电子书","背单词","收音机","播客","白噪音","声音","蓝牙声纳","记分牌","手电筒","警示灯","随机转盘","移动监控","WiFi探测","二维码","健康记录","系统设置"]}},"required":["page"]}},{"name":"self.badge.add_item","description":"记一条内容并打开那一页，一次一条。text 写成对那一页直接说的话：闹钟「工作日7点半」，倒计时「5分钟」，待办「明天下午3点开会」，记账「午饭35元」，健康「喝水300毫升」「体重65公斤」，倒数日「春节2027年2月6日」，状态牌「开会中」，计算器「3加5乘2」，笔记「要记的话」，转盘「吃饭有烧烤、汉堡」，汇率「日元」，高铁「明天G7」。失败按返回提示改写再试。","inputSchema":{"type":"object","properties":{"kind":{"type":"string","enum":["闹钟","倒计时","待办","记账","健康","倒数日","状态牌","计算器","笔记","转盘","汇率","高铁"]},"text":{"type":"string"}},"required":["kind","text"]}},{"name":"self.badge.list_items","description":"列出某类内容，每条带序号（记账、健康只有今天的，笔记是最近 12 条）。删除或修改前先用它找到用户说的那条。","inputSchema":{"type":"object","properties":{"kind":{"type":"string","enum":["闹钟","待办","倒数日","记账","健康","笔记","自选股","汇率","高铁","状态牌","转盘"]}},"required":["kind"]}},{"name":"self.badge.delete_item","description":"删除 list_items 列出的第 index 条，一次一条。胸牌显示这条，用户长按下键确认后才删除，之后告诉用户「请长按下键确认删除」。只删对得上的；对不上或有多条相似时先问用户。","inputSchema":{"type":"object","properties":{"kind":{"type":"string","enum":["闹钟","待办","倒数日","记账","健康","笔记","自选股","汇率","高铁","状态牌","转盘"]},"index":{"type":"integer","minimum":1}},"required":["kind","index"]}},{"name":"self.badge.update_item","description":"修改 list_items 列出的第 index 条。闹钟：开启/关闭/每天/工作日/仅一次/改时间；待办：完成/未完成/改时间。改时间时 text 写新时间，如「7点半」「明天下午4点」。","inputSchema":{"type":"object","properties":{"kind":{"type":"string","enum":["闹钟","待办"]},"index":{"type":"integer","minimum":1},"action":{"type":"string","enum":["开启","关闭","每天","工作日","仅一次","改时间","完成","未完成"]},"text":{"type":"string"}},"required":["kind","index","action"]}},{"name":"self.badge.control","description":"胸牌上的操作。白噪音播放的 text 可写雨声/海浪/粉红噪音/棕噪音/白噪音；息屏时间的 value 是分钟。","inputSchema":{"type":"object","properties":{"action":{"type":"string","enum":["倒计时暂停","倒计时继续","倒计时停止","番茄钟开始","番茄钟暂停","番茄钟重置","秒表开始","秒表暂停","秒表清零","白噪音播放","红方加分","蓝方加分","撤销上一分","记分重开","立即锁屏","AI全部已读","息屏","状态牌常亮","状态牌不常亮","清除已完成待办","语音唤醒开","语音唤醒关","说功能名跳转开","说功能名跳转关","打开Mac程序开","打开Mac程序关","连电脑常亮开","连电脑常亮关","息屏时间"]},"text":{"type":"string"},"value":{"type":"integer"}},"required":["action"]}},{"name":"self.badge.query","description":"读胸牌上的数据来回答：设备（音量、亮度、电量、网络），记账（今天合计），闹钟（下一个和全部、倒计时），待办，健康（今天喝水和最近测量），倒数日（剩几天），天气，AI额度。","inputSchema":{"type":"object","properties":{"kind":{"type":"string","enum":["设备","记账","闹钟","待办","健康","倒数日","天气","AI额度"]}},"required":["kind"]}}]})";
+constexpr char kMcpTools[]=R"({"tools":[{"name":"self.audio_speaker.set_volume","description":"设置胸牌扬声器音量 0-100。「大一点/小一点」先用 self.badge.query 查「设备」读当前值，一般每次加减 10-20。","inputSchema":{"type":"object","properties":{"volume":{"type":"integer","minimum":0,"maximum":100}},"required":["volume"]}},{"name":"self.screen.set_brightness","description":"设置胸牌屏幕亮度 10-100（10 最暗，不关屏）。相对调整先查「设备」。","inputSchema":{"type":"object","properties":{"brightness":{"type":"integer","minimum":10,"maximum":100}},"required":["brightness"]}},{"name":"self.badge.open_page","description":"在胸牌上打开一个功能页面，用户想看某功能或其内容（天气、股票、新闻等）时用。","inputSchema":{"type":"object","properties":{"page":{"type":"string","enum":["首页","功能列表","小智语音","黑鸽语音","语音笔记","语音输入","中英翻译","语音记账","语音计算器","待办提醒","对讲机","AI控制器","飞书提醒","电脑状态","离座锁屏","PPT翻页","状态牌","番茄钟","闹钟","万年历","倒数日","秒表","天气预报","台风路径","地震速报","飞行雷达","高铁查询","历史今日","汇率","自选股","宏观雷达","财经新闻","百度热榜","HackerNews","知识问答","每日一句","电子书","背单词","收音机","播客","白噪音","声音","蓝牙声纳","记分牌","手电筒","警示灯","随机转盘","移动监控","WiFi探测","二维码","健康记录","系统设置"]}},"required":["page"]}},{"name":"self.badge.add_item","description":"记一条内容并打开那一页，一次一条。text 写成对那一页直接说的话：闹钟「工作日7点半」，倒计时「5分钟」，待办「明天下午3点开会」，记账「午饭35元」，健康「喝水300毫升」「体重65公斤」，倒数日「春节2027年2月6日」，状态牌「开会中」，计算器「3加5乘2」，笔记「要记的话」，转盘「吃饭有烧烤、汉堡」，汇率「日元」，高铁「明天G7」。失败按返回提示改写再试。","inputSchema":{"type":"object","properties":{"kind":{"type":"string","enum":["闹钟","倒计时","待办","记账","健康","倒数日","状态牌","计算器","笔记","转盘","汇率","高铁"]},"text":{"type":"string"}},"required":["kind","text"]}},{"name":"self.badge.list_items","description":"列出某类内容，每条带序号（记账、健康只有今天的，笔记是最近 12 条）。删除或修改前先用它找到用户说的那条。","inputSchema":{"type":"object","properties":{"kind":{"type":"string","enum":["闹钟","待办","倒数日","记账","健康","笔记","自选股","汇率","高铁","状态牌","转盘"]}},"required":["kind"]}},{"name":"self.badge.delete_item","description":"删除 list_items 列出的第 index 条，一次一条。胸牌显示这条，用户长按下键确认后才删除，之后告诉用户「请长按下键确认删除」。只删对得上的；对不上或有多条相似时先问用户。","inputSchema":{"type":"object","properties":{"kind":{"type":"string","enum":["闹钟","待办","倒数日","记账","健康","笔记","自选股","汇率","高铁","状态牌","转盘"]},"index":{"type":"integer","minimum":1}},"required":["kind","index"]}},{"name":"self.badge.update_item","description":"修改 list_items 列出的第 index 条。闹钟：开启/关闭/每天/工作日/仅一次/改时间；待办：完成/未完成/改时间。改时间时 text 写新时间，如「7点半」「明天下午4点」。","inputSchema":{"type":"object","properties":{"kind":{"type":"string","enum":["闹钟","待办"]},"index":{"type":"integer","minimum":1},"action":{"type":"string","enum":["开启","关闭","每天","工作日","仅一次","改时间","完成","未完成"]},"text":{"type":"string"}},"required":["kind","index","action"]}},{"name":"self.badge.control","description":"胸牌上的操作。白噪音播放的 text 可写雨声/海浪/粉红噪音/棕噪音/白噪音；息屏时间的 value 是分钟。","inputSchema":{"type":"object","properties":{"action":{"type":"string","enum":["倒计时暂停","倒计时继续","倒计时停止","番茄钟开始","番茄钟暂停","番茄钟重置","秒表开始","秒表暂停","秒表清零","白噪音播放","红方加分","蓝方加分","撤销上一分","记分重开","立即锁屏","AI全部已读","息屏","状态牌常亮","状态牌不常亮","清除已完成待办","语音唤醒开","语音唤醒关","说功能名跳转开","说功能名跳转关","打开Mac程序开","打开Mac程序关","连电脑常亮开","连电脑常亮关","息屏时间"]},"text":{"type":"string"},"value":{"type":"integer"}},"required":["action"]}},{"name":"self.badge.query","description":"读胸牌上的数据来回答：设备（音量、亮度、电量、网络），记账（今天合计），闹钟（下一个和全部、倒计时），待办，健康（今天喝水和最近测量），倒数日（剩几天），天气，AI额度。","inputSchema":{"type":"object","properties":{"kind":{"type":"string","enum":["设备","记账","闹钟","待办","健康","倒数日","天气","AI额度"]}},"required":["kind"]}}]})";
 static_assert(sizeof(kMcpTools)<5600,"tools/list must fit mcp()'s reply");
 }
 // 语音指令: what came of a phrase sent on to 小智's model, as the page's notice: what it said, else what its tools did.
@@ -1572,6 +1577,93 @@ void NativeServices::quake(){
         return true;
     };
     if(!fetch("https://api.wolfx.jp/cenc_eqlist.json",nullptr,0,sink,parse.get())||!quakeCount_){if(!cancelled())publish(current_,"地震速报获取失败","error");return;}
+    publish(current_,"已更新","ready");
+}
+// 飞行雷达: adsb.lol around the chosen city (FlightMate-Pro pattern). Stream-parse aircraft objects; keep the nearest 12.
+void NativeServices::flightRadar(){
+    publish(current_,"正在扫描附近航班","loading");
+    MediaPrefs prefs{};float lat=31.2304f,lon=121.4737f;  // Shanghai fallback
+    page_.flights={};
+    if(mediaLoad("prefs",prefs)&&*prefs.city&&std::isfinite(prefs.latitude)&&std::isfinite(prefs.longitude)&&
+       (prefs.latitude!=0.f||prefs.longitude!=0.f)){
+        lat=prefs.latitude;lon=prefs.longitude;copy(page_.flights.center,prefs.city);
+    }else copy(page_.flights.center,"上海");
+    char url[160];snprintf(url,sizeof(url),"https://api.adsb.lol/v2/point/%.4f/%.4f/250",lat,lon);
+    // Pattern "\"ac\":[" is 6 bytes; a used==7 check never matched, so every scan looked empty.
+    static constexpr char kAc[]="\"ac\":[";
+    static constexpr size_t kAcLen=sizeof(kAc)-1;
+    struct Parse{
+        NativeServices* self;float lat,lon;char entry[1024];size_t used;int depth;bool quoted,escaped,inAc;
+        static bool fieldStr(const char* obj,const char* end,const char* key,char* out,size_t cap){
+            if(!out||!cap) return false;
+            out[0]=0;char pat[24];snprintf(pat,sizeof(pat),"\"%s\":\"",key);
+            const char* f=strstr(obj,pat);if(!f||f>=end) return false;
+            f+=strlen(pat);const char* e=f;while(e<end&&*e&&*e!='"') ++e;
+            if(e>=end||*e!='"') return false;
+            size_t n=size_t(e-f);if(n>=cap) n=cap-1;memcpy(out,f,n);out[n]=0;return true;
+        }
+        static bool fieldNum(const char* obj,const char* end,const char* key,double* out){
+            char pat[24];snprintf(pat,sizeof(pat),"\"%s\":",key);const char* f=strstr(obj,pat);if(!f||f>=end) return false;
+            f+=strlen(pat);if(f>=end||*f=='"'||*f=='n') return false;char* e=nullptr;*out=strtod(f,&e);return e!=f;
+        }
+    };
+    auto parse=std::unique_ptr<Parse>(new(std::nothrow)Parse{this,lat,lon,{},0,0,false,false,false});
+    if(!parse){publish(current_,"内存不足","error");return;}
+    const Sink sink=[](void* context,const char* data,size_t size)->bool{
+        auto& p=*static_cast<Parse*>(context);auto& self=*p.self;
+        if(!data){p.used=0;p.depth=0;p.quoted=p.escaped=p.inAc=false;self.page_.flights.count=0;return true;}
+        for(size_t i=0;i<size;++i){
+            const char c=data[i];
+            if(!p.inAc){
+                if(p.used<kAcLen){p.entry[p.used++]=c;p.entry[p.used]=0;}
+                else{memmove(p.entry,p.entry+1,kAcLen-1);p.entry[kAcLen-1]=c;p.entry[kAcLen]=0;}
+                if(p.used==kAcLen&&!strcmp(p.entry,kAc)){p.inAc=true;p.used=0;}
+                continue;
+            }
+            if(p.quoted){if(p.depth==1&&p.used<sizeof(p.entry)-1)p.entry[p.used++]=c;
+                if(p.escaped)p.escaped=false;else if(c=='\\')p.escaped=true;else if(c=='"')p.quoted=false;continue;}
+            if(c=='"'){p.quoted=true;if(p.depth==1&&p.used<sizeof(p.entry)-1)p.entry[p.used++]=c;continue;}
+            if(c=='{'){if(++p.depth==1){p.entry[0]=c;p.used=1;}continue;}
+            if(c=='}'&&p.depth){
+                if(p.depth==1&&p.used<sizeof(p.entry)-1)p.entry[p.used++]=c;
+                if(p.depth--==1){
+                    p.entry[p.used]=0;const char* obj=p.entry;const char* end=p.entry+p.used;double v=0;
+                    if(!Parse::fieldNum(obj,end,"lat",&v)){p.used=0;continue;}const float flat=float(v);
+                    if(!Parse::fieldNum(obj,end,"lon",&v)){p.used=0;continue;}const float flon=float(v);
+                    flight::Item item{};char icao[8]{},call[12]{},type[12]{},squawk[8]{},altText[16]{};
+                    Parse::fieldStr(obj,end,"hex",icao,sizeof(icao));Parse::fieldStr(obj,end,"flight",call,sizeof(call));
+                    Parse::fieldStr(obj,end,"t",type,sizeof(type));Parse::fieldStr(obj,end,"squawk",squawk,sizeof(squawk));
+                    if(!*call)snprintf(call,sizeof(call),"%s",*icao?icao:"UNKNOWN");
+                    // Trim trailing spaces on callsign.
+                    size_t n=strlen(call);while(n&&call[n-1]==' ')call[--n]=0;
+                    copy(item.callsign,call);copy(item.type,type);copy(item.squawk,squawk);
+                    if(Parse::fieldStr(obj,end,"alt_baro",altText,sizeof(altText))&&!strcmp(altText,"ground"))item.ground=true;
+                    if(Parse::fieldNum(obj,end,"alt_baro",&v)||Parse::fieldNum(obj,end,"alt_geom",&v))
+                        item.alt_m=uint16_t(std::clamp(v*0.3048,0.0,65535.0));
+                    if(Parse::fieldNum(obj,end,"gs",&v))item.speed_kmh=uint16_t(std::clamp(v*1.852,0.0,65535.0));
+                    const float dist=flight::distanceKm(p.lat,p.lon,flat,flon);
+                    item.dist_km=uint16_t(std::clamp(dist,0.f,65535.f));
+                    item.bearing=uint16_t(flight::bearingDeg(p.lat,p.lon,flat,flon));
+                    item.status=flight::classify(item);
+                    flight::insert(self.page_.flights.rows,self.page_.flights.count,item);
+                    p.used=0;
+                }
+                continue;
+            }
+            if(p.depth==1&&p.used<sizeof(p.entry)-1)p.entry[p.used++]=c;
+        }
+        return true;
+    };
+    // Same UA as FlightMate; refuse gzip so the stream stays plain JSON.
+    const char* headers[]{"Accept-Encoding","identity",nullptr};
+    if(!fetch(url,nullptr,0,sink,parse.get(),nullptr,"FlightMate/1.0 (+https://ai-passport.folotoy.cn)",headers)){
+        if(!cancelled()) publish(current_,"航班扫描失败","error");
+        return;
+    }
+    if(!page_.flights.count){
+        if(!cancelled()) publish(current_,"附近暂无航迹","error");
+        return;
+    }
     publish(current_,"已更新","ready");
 }
 // Hacker News front page through Algolia's search API: one HTTPS request, about 2.5 KB for ten stories.

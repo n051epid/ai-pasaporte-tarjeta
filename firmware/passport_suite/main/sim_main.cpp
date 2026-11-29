@@ -1020,6 +1020,14 @@ void toolPagesTests(Runtime& runtime){
     m.dailyWant=m.dailyBack=2;runtime.key(Key::Down,517);CHECK(m.dailyWant==1);m.dailyWant=2;
     uiRender(runtime);uiCapture("daily_items");m.page.daily.en[0]=0;m.dailyBack=m.dailyWant=0;
     const auto phase=m.livePhase;m.livePhase=LivePhase::Ready;
+    // 飞行雷达: Up wraps to the farthest of the nearest set, Down back to the closest.
+    CHECK(runtime.switchTo(App::FlightRadar)==Result::Ok&&m.flightIndex==0&&!m.page.flights.count);
+    {auto& v=m.page.flights;v.count=3;strcpy(v.center,"杭州");
+     v.rows[0]={"CCA1234","A320","4531",10000,800,12,90,flight::Status::Enroute,false};
+     v.rows[1]={"CES56","B738","1200",800,280,35,180,flight::Status::Takeoff,false};
+     v.rows[2]={"CSN78","A333","7000",0,20,3,10,flight::Status::Arrived,true};
+     runtime.key(Key::Up,517);CHECK(m.flightIndex==2);runtime.key(Key::Down,517);CHECK(m.flightIndex==0);
+     uiRender(runtime);uiCapture("flight_radar_scope");v.count=0;}
     // 地震速报: Up wraps to the oldest quake, Down back to the newest.
     CHECK(runtime.switchTo(App::Quake)==Result::Ok&&m.quakeIndex==0);m.quakeCount=5;
     m.page.quakes[0]={1792892265,"西藏那曲市巴青县",32,10};m.page.quakes[1]={1792891891,"青海玉树州杂多县",30,10};m.page.quakes[2]={1792880000,"瓦努阿图群岛",61,30};

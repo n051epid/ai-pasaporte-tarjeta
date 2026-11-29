@@ -1,4 +1,4 @@
-"""Black-dove ASR: official XiaoZhi cloud first, local SenseVoice only if that fails."""
+"""Black-dove ASR: official XiaoZhi cloud only. No local SenseVoice load."""
 import asyncio
 import json
 import urllib.request
@@ -23,13 +23,7 @@ class ASRProvider(ASRProviderBase):
         self.output_dir = config.get("output_dir") or "/tmp"
         self.device_mac = (config.get("device_mac") or "98:c3:77:f4:45:b8").lower()
         self._encoder = opuslib_next.Encoder(16000, 1, opuslib_next.APPLICATION_AUDIO)
-        self._local = None
-        self._fallback = {
-            "model_dir": config.get("model_dir") or "models/SenseVoiceSmall",
-            "output_dir": config.get("output_dir") or "tmp/",
-            "language": config.get("language") or "auto",
-        }
-        logger.bind(tag=TAG).info("语音识别优先走在线小智，本地模型尚未加载")
+        logger.bind(tag=TAG).info("语音识别只走在线小智，失败时不加载本地模型")
 
     def _transcriber(self):
         octets = self.device_mac.split(":")
@@ -113,13 +107,6 @@ class ASRProvider(ASRProviderBase):
         finally:
             await socket.close()
 
-    def _local_asr(self):
-        if self._local is None:
-            logger.bind(tag=TAG).warning("在线小智识别失败，开始加载本地 SenseVoice")
-            from core.providers.asr.fun_local import ASRProvider as Local
-            self._local = Local(self._fallback, self.delete_audio_file)
-        return self._local
-
     async def speech_to_text(self, opus_data, session_id, artifacts=None):
         pcm = artifacts.pcm_bytes if artifacts is not None else b""
         if not pcm:
@@ -129,5 +116,5 @@ class ASRProvider(ASRProviderBase):
             logger.bind(tag=TAG).info("在线小智识别完成，%d 字" % len(text))
             return text, None
         except Exception as exc:
-            logger.bind(tag=TAG).warning("在线小智识别不可用: %s" % exc)
-            return await self._local_asr().speech_to_text(opus_data, session_id, artifacts)
+            logger.bind(tag=TAG).warning("在线小智识别不可用，本轮放弃: %s" % exc)
+            return "", None

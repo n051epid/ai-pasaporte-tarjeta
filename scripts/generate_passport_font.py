@@ -124,8 +124,10 @@ def feishu(size, scale=8):
 
 def icon_fonts() -> str:
     """Menu and page icons LVGL's symbols lack: U+E001 robot, U+E003 cloud-sun, U+E004 clock, U+E005 wind, U+E006 chart-line,
-    U+E008 fire, U+E009 microphone, U+E00A wallet, U+E00B calculator, U+E00C trophy, U+E00E heartbeat, U+E00F train, U+E010 dove (Font Awesome 5 Free, CC BY 4.0, mirrored so it flies left), U+E002 torch, U+E007 tropical cyclone and U+E00D Feishu bird (drawn here). Everything else falls back to the Montserrat font of the same size."""
-    out = '\n// U+E001 robot, U+E003-E00B cloud-sun, clock, wind, chart-line, -, fire, microphone, wallet, calculator, trophy, U+E00E heartbeat, U+E00F train, U+E010 dove (mirrored, flies left): Font Awesome 5 Free (CC BY 4.0). U+E002 torch, U+E007 cyclone, U+E00D Feishu bird: drawn by the generator.\n'
+    U+E008 fire, U+E009 microphone, U+E00A wallet, U+E00B calculator, U+E00C trophy, U+E00E heartbeat, U+E00F train, U+E010 dove,
+    U+E011 plane (Font Awesome 5 Free, CC BY 4.0, mirrored so they fly left), U+E002 torch, U+E007 tropical cyclone and
+    U+E00D Feishu bird (drawn here). Everything else falls back to the Montserrat font of the same size."""
+    out = '\n// U+E001 robot, U+E003-E00B cloud-sun, clock, wind, chart-line, -, fire, microphone, wallet, calculator, trophy, U+E00E heartbeat, U+E00F train, U+E010 dove / U+E011 plane (mirrored, fly left): Font Awesome 5 Free (CC BY 4.0). U+E002 torch, U+E007 cyclone, U+E00D Feishu bird: drawn by the generator.\n'
     for size in (20, 24):
         font = ImageFont.truetype(str(AWESOME), size)
 
@@ -137,7 +139,7 @@ def icon_fonts() -> str:
 
         def facing_left(icon):
             image, advance, left, bottom = icon
-            # Mirror inside the same advance, so the dove flies left without shifting its cell.
+            # Mirror inside the same advance, so the dove/plane flies left without shifting its cell.
             image = image.transpose(Image.FLIP_LEFT_RIGHT)
             return image, advance, advance - left - image.width, bottom
         robot = awesome(0xF544)
@@ -145,7 +147,7 @@ def icon_fonts() -> str:
         cyclone_icon = (cyclone(robot[0].height), robot[0].height + 2, robot[2], robot[3])
         feishu_icon = (feishu(robot[0].height), robot[0].height + 2, robot[2], robot[3])
         bitmaps, descriptors = [], ['{0, 0, 0, 0, 0, 0}']
-        for image, advance, x0, y1 in (robot, torch_icon, awesome(0xF6C4), awesome(0xF017), awesome(0xF72E), awesome(0xF201), cyclone_icon, awesome(0xF06D), awesome(0xF130), awesome(0xF555), awesome(0xF1EC), awesome(0xF091), feishu_icon, awesome(0xF21E), awesome(0xF238), facing_left(awesome(0xF4BA))):
+        for image, advance, x0, y1 in (robot, torch_icon, awesome(0xF6C4), awesome(0xF017), awesome(0xF72E), awesome(0xF201), cyclone_icon, awesome(0xF06D), awesome(0xF130), awesome(0xF555), awesome(0xF1EC), awesome(0xF091), feishu_icon, awesome(0xF21E), awesome(0xF238), facing_left(awesome(0xF4BA)), facing_left(awesome(0xF072))):
             descriptors.append('{%d, %d, %d, %d, %d, %d}' % (len(bitmaps), advance * 16, image.width, image.height, x0, -y1))
             bitmaps.extend(compress([p >> 4 for p in image.getdata()], image.width, image.height, 4, True))
         metrics = (DONOR.parents[1] / f'src/font/lv_font_montserrat_{size}.c').read_text()
@@ -155,7 +157,7 @@ namespace {{
 static const uint8_t icon_bitmap_{size}[] = {{{','.join(map(str, bitmaps + [0]))}}};
 static const lv_font_fmt_txt_glyph_dsc_t icon_glyphs_{size}[] = {{{', '.join(descriptors)}}};
 static const lv_font_fmt_txt_cmap_t icon_cmaps_{size}[] = {{{{
-    .range_start = 0xE001, .range_length = 16, .glyph_id_start = 1, .unicode_list = nullptr,
+    .range_start = 0xE001, .range_length = 17, .glyph_id_start = 1, .unicode_list = nullptr,
     .glyph_id_ofs_list = nullptr, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY
 }}}};
 static const lv_font_fmt_txt_dsc_t icon_description_{size} = {{

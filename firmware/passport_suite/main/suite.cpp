@@ -73,6 +73,7 @@ constexpr Profile kProfiles[] = {
     {"health", "健康记录", 0, false, false, "健康"},
     {"train", "高铁查询", 0, false, false, "高铁"},
     {"black-dove", "黑鸽语音", 88 * 1024, true, false},
+    {"flight-radar", "飞行雷达", 0, false, false, "飞行雷达"},
 };
 static_assert(std::size(kProfiles) == static_cast<unsigned>(App::Count));
 }
@@ -1523,6 +1524,7 @@ Result Runtime::switchTo(App target, bool failAlloc, bool failStart) {
     if (target == App::History) model.eventCount = model.eventIndex = 0;
     if (target == App::Daily) { model.page.daily.en[0] = model.page.daily.cn[0] = 0; model.dailyBack = model.dailyWant = 0; }
     if (target == App::Quake) model.quakeIndex = 0;
+    if (target == App::FlightRadar) { model.flightIndex = 0; model.page.flights = {}; }
     // AI 控制器 opens on the first row, or comes back to the conversations 语音输入 was opened from.
     if (target == App::Codex && !model.aiDictation) {  // aiDictation: only ever set on 语音输入
     model.quotaPage = 0; model.aiLevel = 0; }
@@ -1830,9 +1832,10 @@ void Runtime::key(Key key, uint64_t now) {
         // Up goes a day back, Down a day forward (not past today); LiveServices fetches dailyWant.
         if (key == Key::Up && *model.page.daily.en) model.dailyWant = std::min(model.dailyBack + 1, 365);
         if (key == Key::Down && model.dailyBack) model.dailyWant = model.dailyBack - 1;
-    } else if (active_ == App::Quake || active_ == App::Hacker) {
-        auto& m = model; const bool quake = active_ == App::Quake;
-        const unsigned count = quake ? m.quakeCount : m.storyCount; auto& index = quake ? m.quakeIndex : m.storyIndex;
+    } else if (active_ == App::Quake || active_ == App::Hacker || active_ == App::FlightRadar) {
+        auto& m = model;
+        const unsigned count = active_ == App::Quake ? m.quakeCount : active_ == App::Hacker ? m.storyCount : m.page.flights.count;
+        auto& index = active_ == App::Quake ? m.quakeIndex : active_ == App::Hacker ? m.storyIndex : m.flightIndex;
         if (count && (key == Key::Up || key == Key::Down)) index = (index + (key == Key::Up ? count - 1 : 1)) % count;
     } else if (active_ == App::Quiz) {
         // Up/Down pick an answer; Confirm reveals it, and once revealed asks for the next question.

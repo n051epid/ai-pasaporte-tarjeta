@@ -84,7 +84,7 @@ void initCard(lv_obj_t* screen){
     cardRoot=panel(screen,0,35,240,257,bg,0,0);
     auto* card=panel(cardRoot,8,7,224,245,0x062433,12,0x1d5a73);
     auto* brand=text(card,12,8,140,&lv_font_montserrat_14,green);lv_label_set_text(brand,"AI PASSPORT");lv_obj_set_style_text_letter_space(brand,2,0);
-    auto* kind=text(card,150,8,62,&lv_font_montserrat_14,muted);lv_obj_set_style_text_align(kind,LV_TEXT_ALIGN_RIGHT,0);lv_label_set_text(kind,"ID");
+    auto* kind=text(card,150,8,62,&lv_font_montserrat_14,muted);lv_obj_set_style_text_align(kind,LV_TEXT_ALIGN_RIGHT,0);lv_label_set_text(kind,"ID.");
     panel(card,12,30,200,1,line,0,0);
     if(!id.valid){placeholder(card,90,id.busy?"正在更新身份卡":"尚未导入身份卡",id.busy?"请保持手机连接 Passport 热点":"设置 → WiFi 配置，用手机网页填写姓名、头像和签名");return;}
     const auto& h=id;

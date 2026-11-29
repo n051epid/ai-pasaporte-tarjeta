@@ -46,6 +46,7 @@ inline const char* keyHint(App app,SettingsPage page,bool focusRunning,bool pair
     if(app==App::History&&!error)return "上下：切换  |  确认：刷新";
     if(app==App::Daily&&!error)return "上：前一天  |  下：后一天  |  确认：朗读";
     if(app==App::Quake&&!error)return "上下：切换  |  确认：刷新";
+    if(app==App::FlightRadar&&!error)return "上下：选择航迹  |  确认：扫描";
     if(app==App::Hacker&&!error)return "上下：切换  |  确认：刷新";
     // alt: the 预警 tab with warnings, where Confirm opens each one's text.
     if(app==App::Forecast&&!error)return alt?"上下：切换  |  确认：原文":"上下：切换  |  确认：刷新";

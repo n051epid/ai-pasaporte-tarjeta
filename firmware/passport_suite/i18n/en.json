@@ -2526,5 +2526,13 @@
  "黑鸽服务器未提供连接地址": "Black Dove server did not provide an address",
  "在 aipassport.soloworks.online 输入上面的验证码": "Enter the code above at aipassport.soloworks.online",
  "确认允许，下键取消": "OK to allow, Down to cancel",
- "确认：允许  |  下键：取消": "OK: allow  |  Down: cancel"
+ "确认：允许  |  下键：取消": "OK: allow  |  Down: cancel",
+ "飞行雷达": "Flight Radar",
+ "菜单·飞行雷达": "Flight Radar",
+ "正在扫描附近航班": "Scanning nearby flights",
+ "航班扫描失败": "Flight scan failed",
+ "附近暂无航迹": "No tracks nearby",
+ "巡航": "Cruise",
+ "起飞": "Takeoff",
+ "到达": "Arrived"
 }

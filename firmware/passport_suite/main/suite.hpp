@@ -9,6 +9,7 @@
 #include "apps.hpp"
 #include "weather.hpp"
 #include "typhoon.hpp"
+#include "flight_radar.hpp"
 #include "alarm.hpp"
 #include "calc.hpp"
 #include "macro.hpp"
@@ -190,6 +191,7 @@ struct Model {
         LedgerBook ledger;
         HealthBook health;  // 健康记录
         TrainView train;    // 高铁查询
+        flight::View flights;  // 飞行雷达
         // 语音计算器: the sums worked out on this visit, newest first (calcCount of them).
         std::array<calc::Row,8> calc;
         // 中英翻译: what was said and its translation (toEnglish: Chinese was said), by engine 1 腾讯翻译君 / 2 MyMemory
@@ -236,7 +238,10 @@ struct Model {
     // 每日一句 (金山词霸): page.daily, the sentence dailyBack days ago; dailyWant is the day asked for.
     uint16_t dailyBack{},dailyWant{};
     // 地震速报 (中国地震台网 via wolfx): page.quakes, newest first; at is the epoch, magnitude in tenths, depth in km.
+    // 飞行雷达 (adsb.lol via FlightMate-Pro pattern): page.flights around the chosen city.
     uint8_t quakeCount{},quakeIndex{};
+    // 飞行雷达 (adsb.lol): page.flights nearest first; flightIndex is the one on show.
+    uint8_t flightIndex{};
     // 知识问答 (Open Trivia DB): page.quiz, one question at a time, its answers already shuffled; quizSerial tells a new
     // one apart. Up/Down pick an answer, Confirm reveals it, then Confirm again sets quizWant for the next question.
     uint8_t quizCount{},quizCorrect{},quizPick{};bool quizShown{},quizWant{};uint16_t quizRight{},quizAsked{};uint32_t quizSerial{};

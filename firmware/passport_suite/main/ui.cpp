@@ -46,6 +46,7 @@ extern const lv_font_t passport_ui_font, passport_status_font, passport_ui_font_
 #define ICON_HEART "\xEE\x80\x8E"
 #define ICON_TRAIN "\xEE\x80\x8F"
 #define ICON_DOVE "\xEE\x80\x90"
+#define ICON_PLANE "\xEE\x80\x91"
 namespace {
 // Status sign fallback: the 16 px UI font drawn three times larger, so any GB2312 text typed on the
 // computer still shows at sign size. Softer than the 48 px preset glyphs, but needs no extra flash.
@@ -116,10 +117,10 @@ constexpr int kCells = 9;  // menu: a 3 x 3 page of icons
 constexpr unsigned kDrawRows = 20;
 struct Badge { const char* symbol; uint32_t color; uint32_t ink{}; };  // ink: the icon on its tile (0: the page's dark)
 // Pages that draw their own title and body (no hero card, heading or notice line).
-constexpr bool ownPage(App app){return app==App::Book||app==App::Feishu||app==App::Quake||app==App::Quiz||app==App::Hacker||app==App::Wifi||app==App::Sound||app==App::Motion||app==App::Forecast||app==App::Noise||app==App::Alarm||app==App::Stock||app==App::Macro||app==App::Typhoon||app==App::Hot||app==App::Memo||app==App::Dictation||app==App::Wheel||app==App::Score||app==App::Translate||app==App::Guard||app==App::Todo||app==App::Ledger||app==App::Health||app==App::Calc||app==App::Voice||app==App::Walkie||app==App::Train;}
+constexpr bool ownPage(App app){return app==App::Book||app==App::Feishu||app==App::Quake||app==App::Quiz||app==App::Hacker||app==App::Wifi||app==App::Sound||app==App::Motion||app==App::Forecast||app==App::Noise||app==App::Alarm||app==App::Stock||app==App::Macro||app==App::Typhoon||app==App::Hot||app==App::Memo||app==App::Dictation||app==App::Wheel||app==App::Score||app==App::Translate||app==App::Guard||app==App::Todo||app==App::Ledger||app==App::Health||app==App::Calc||app==App::Voice||app==App::Walkie||app==App::Train||app==App::FlightRadar;}
 // Once these pages show content, a refresh or the next item loads behind it instead of under the loading screen.
 bool keepsContent(App app,const Model& m){
-    return (app==App::Podcast&&m.podcastCount)||(app==App::Daily&&*m.page.daily.en)||(app==App::Quiz&&m.quizCount)||(app==App::Quake&&m.quakeCount)||(app==App::Hacker&&m.storyCount)||(app==App::Forecast&&m.page.forecast.days)||(app==App::Stock&&m.stockCount)||app==App::Macro||(app==App::Typhoon&&m.page.typhoon.count)||(app==App::Hot&&m.hotCount)||app==App::Memo||app==App::Translate||app==App::Guard||(app==App::Feishu&&m.page.feishu.count)||app==App::Train;
+    return (app==App::Podcast&&m.podcastCount)||(app==App::Daily&&*m.page.daily.en)||(app==App::Quiz&&m.quizCount)||(app==App::Quake&&m.quakeCount)||(app==App::Hacker&&m.storyCount)||(app==App::Forecast&&m.page.forecast.days)||(app==App::Stock&&m.stockCount)||app==App::Macro||(app==App::Typhoon&&m.page.typhoon.count)||(app==App::Hot&&m.hotCount)||app==App::Memo||app==App::Translate||app==App::Guard||(app==App::Feishu&&m.page.feishu.count)||app==App::Train||(app==App::FlightRadar&&m.page.flights.count);
 }
 // 健康记录's key hints (key_hints.hpp has the tabs).
 // 高铁查询's key hints (key_hints.hpp has the tabs).
@@ -169,6 +170,7 @@ Badge appBadge(App app){
     case App::History: return {LV_SYMBOL_DIRECTORY,0xc4a1ff};
     case App::Daily: return {"Aa",0x5fd3ff};
     case App::Quake: return {LV_SYMBOL_GPS,0xff8a3d};
+    case App::FlightRadar: return {ICON_PLANE,0x5fd3ff};
     case App::Quiz: return {"?",0xfbbf24};
     case App::Hacker: return {"Y",0xff6600};
     case App::Wifi: return {LV_SYMBOL_WIFI,0x5fd3ff};
@@ -1133,6 +1135,101 @@ void ago(uint32_t at,char* out,size_t size){
 }
 lv_obj_t* card(lv_obj_t* parent,int y,int h){auto* c=lv_obj_create(parent);box(c,8,y,224,h,kPanel,12);lv_obj_set_style_border_width(c,1,0);lv_obj_set_style_border_color(c,lv_color_hex(kBorder),0);return c;}
 lv_obj_t* textRow(lv_obj_t* parent,int x,int y,int w,uint32_t color){auto* l=label(parent,x,y,w,LV_FONT_DEFAULT,color);lv_obj_set_height(l,lv_font_get_line_height(LV_FONT_DEFAULT));return l;}
+// 飞行雷达: polar scope + detail. Left column loops vertically (1 s pause, then scroll); right stays fixed.
+lv_obj_t *flightRoot,*flightView,*flightMeta,*flightClip,*flightDetail,*flightSide;
+constexpr uint32_t kRadarGreen=0x3dff9a,kRadarAmber=0xffb454;
+unsigned flightDetailFor=~0u;int64_t flightDetailAt{};
+void drawFlightRadar(lv_event_t* e){
+    const auto& m=*drawModel;const auto& v=m.page.flights;
+    auto* layer=lv_event_get_layer(e);lv_area_t area;lv_obj_get_coords(flightView,&area);
+    const int cx=(area.x1+area.x2)/2,cy=(area.y1+area.y2)/2,R=std::min((area.x2-area.x1)/2,(area.y2-area.y1)/2)-4;
+    lv_draw_arc_dsc_t ring;lv_draw_arc_dsc_init(&ring);ring.center={cx,cy};ring.start_angle=0;ring.end_angle=360;ring.width=1;ring.color=lv_color_hex(0x1a5a40);
+    for(int r:{R/3,2*R/3,R}){ring.radius=r;lv_draw_arc(layer,&ring);}
+    lv_draw_line_dsc_t cross;lv_draw_line_dsc_init(&cross);cross.color=lv_color_hex(0x1a5a40);cross.width=1;
+    cross.p1={cx-R,cy};cross.p2={cx+R,cy};lv_draw_line(layer,&cross);cross.p1={cx,cy-R};cross.p2={cx,cy+R};lv_draw_line(layer,&cross);
+    const int sweep=(esp_timer_get_time()/8000)%360;
+    lv_draw_line_dsc_t beam;lv_draw_line_dsc_init(&beam);beam.color=lv_color_hex(kRadarGreen);beam.width=2;beam.opa=LV_OPA_70;
+    beam.p1={cx,cy};beam.p2={cx+lv_trigo_sin(sweep)*R/32767,cy-lv_trigo_cos(sweep)*R/32767};lv_draw_line(layer,&beam);
+    lv_draw_rect_dsc_t hub;lv_draw_rect_dsc_init(&hub);hub.radius=LV_RADIUS_CIRCLE;hub.bg_color=lv_color_hex(kRadarGreen);
+    lv_area_t centre{cx-2,cy-2,cx+2,cy+2};lv_draw_rect(layer,&hub,&centre);
+    if(!v.count)return;
+    uint16_t maxDist=20;for(unsigned i=0;i<v.count;++i)if(v.rows[i].dist_km>maxDist)maxDist=v.rows[i].dist_km;
+    const unsigned focus=m.flightIndex%v.count;
+    lv_draw_rect_dsc_t dot;lv_draw_rect_dsc_init(&dot);dot.radius=LV_RADIUS_CIRCLE;
+    lv_draw_label_dsc_t text;lv_draw_label_dsc_init(&text);text.text_local=1;text.font=LV_FONT_DEFAULT;
+    for(unsigned i=0;i<v.count;++i){
+        const auto& f=v.rows[i];const bool on=i==focus;
+        const int r=std::max(6,int(std::min(1.f,float(f.dist_km)/float(maxDist))*R));
+        const int x=cx+lv_trigo_sin(f.bearing)*r/32767,y=cy-lv_trigo_cos(f.bearing)*r/32767,size=on?5:3;
+        dot.bg_color=lv_color_hex(on?kRadarAmber:kRadarGreen);
+        lv_area_t at{x-size,y-size,x+size,y+size};lv_draw_rect(layer,&dot,&at);
+        if(on){ring.color=lv_color_hex(kRadarAmber);ring.width=2;ring.radius=9;ring.center={x,y};lv_draw_arc(layer,&ring);}
+        if(on||i==0||(focus&&i+1==focus)||i==focus+1){
+            text.color=lv_color_hex(on?kRadarAmber:kRadarGreen);text.text=f.callsign;text.align=LV_TEXT_ALIGN_LEFT;
+            int lx=x+6,ly=y-8;if(lx>area.x2-56)lx=x-56;if(lx<area.x1)lx=area.x1;if(ly<area.y1)ly=area.y1;if(ly>area.y2-16)ly=area.y2-16;
+            lv_area_t label{lx,ly,lx+54,ly+16};lv_draw_label(layer,&text,&label);
+        }
+    }
+}
+void flightDetailScroll(){
+    if(!flightClip||!flightDetail)return;
+    const int32_t overflow=lv_obj_get_scroll_bottom(flightClip)+lv_obj_get_scroll_y(flightClip);
+    if(overflow<=0){lv_obj_scroll_to_y(flightClip,0,LV_ANIM_OFF);return;}
+    // 1 s hold at top, scroll down, 1.5 s hold at bottom, jump to top and repeat.
+    constexpr int64_t kHoldTop=1000,kHoldBot=1500,kMsPerPx=45;
+    const int64_t scrollMs=int64_t(overflow)*kMsPerPx;
+    const int64_t period=kHoldTop+scrollMs+kHoldBot;
+    const int64_t t=((esp_timer_get_time()-flightDetailAt)/1000)%period;
+    int32_t y=0;
+    if(t<kHoldTop)y=0;
+    else if(t<kHoldTop+scrollMs)y=int32_t((t-kHoldTop)*overflow/scrollMs);
+    else y=overflow;
+    lv_obj_scroll_to_y(flightClip,y,LV_ANIM_OFF);
+}
+void initFlightRadar(lv_obj_t* screen){
+    flightRoot=lv_obj_create(screen);box(flightRoot,0,35,240,257,kBg);
+    flightMeta=label(flightRoot,10,2,220,LV_FONT_DEFAULT,kMuted);
+    flightView=lv_obj_create(flightRoot);box(flightView,8,22,224,148,0x021810,8);
+    lv_obj_set_style_border_width(flightView,1,0);lv_obj_set_style_border_color(flightView,lv_color_hex(0x1a5a40),0);
+    lv_obj_add_event_cb(flightView,drawFlightRadar,LV_EVENT_DRAW_MAIN,nullptr);
+    auto* panel=card(flightRoot,176,76);
+    // Left clip scrolls; right type/airline stays put.
+    flightClip=lv_obj_create(panel);box(flightClip,8,6,140,64,kPanel);
+    lv_obj_set_scroll_dir(flightClip,LV_DIR_VER);lv_obj_set_scrollbar_mode(flightClip,LV_SCROLLBAR_MODE_OFF);
+    lv_obj_set_style_border_width(flightClip,0,0);lv_obj_set_style_pad_all(flightClip,0,0);
+    flightDetail=label(flightClip,0,0,140,LV_FONT_DEFAULT,kText);
+    lv_obj_set_width(flightDetail,140);lv_obj_set_height(flightDetail,LV_SIZE_CONTENT);
+    lv_label_set_long_mode(flightDetail,LV_LABEL_LONG_WRAP);lv_obj_set_style_text_line_space(flightDetail,2,0);
+    flightSide=label(panel,152,8,64,LV_FONT_DEFAULT,kRadarGreen);lv_obj_set_height(flightSide,60);setTextAlign(flightSide,LV_TEXT_ALIGN_CENTER,0);lv_label_set_long_mode(flightSide,LV_LABEL_LONG_WRAP);
+    flightDetailFor=~0u;flightDetailAt=0;
+}
+void renderFlightRadar(const Model& m){
+    drawModel=&m;char text[160];
+    const auto& v=m.page.flights;
+    if(!v.count){
+        setLabel(flightMeta,m.livePhase==LivePhase::Error?m.liveState:"正在扫描附近航班");
+        setLabel(flightDetail,m.livePhase==LivePhase::Error?"确认键重试":"确认键开始扫描");setLabel(flightSide,"");
+        flightDetailFor=~0u;lv_obj_scroll_to_y(flightClip,0,LV_ANIM_OFF);
+        lv_obj_invalidate(flightView);return;
+    }
+    const unsigned idx=m.flightIndex%v.count;const auto& f=v.rows[idx];
+    if(m.livePhase==LivePhase::Ready)snprintf(text,sizeof(text),"%s · 实时 %u 架 · %u / %u",*v.center?v.center:"附近",v.count,idx+1,v.count);
+    else snprintf(text,sizeof(text),"%s",m.liveState);
+    setLabel(flightMeta,text);
+    char alt[16],line[160];
+    if(f.ground||!f.alt_m)strcpy(alt,"—");else snprintf(alt,sizeof(alt),"%u m",f.alt_m);
+    snprintf(line,sizeof(line),"呼号 %s\n应答 %s\n距离 %u km / %03u°\n高度 %s\n地速 %u km/h\n状况 %s%s",
+             f.callsign,*f.squawk?f.squawk:"----",f.dist_km,f.bearing,alt,f.speed_kmh,flight::statusText(f.status),f.ground?" · 地面":"");
+    if(idx!=flightDetailFor||strcmp(lv_label_get_text(flightDetail),line)){
+        setLabel(flightDetail,line);flightDetailFor=idx;flightDetailAt=esp_timer_get_time();
+        lv_obj_scroll_to_y(flightClip,0,LV_ANIM_OFF);
+    }
+    const char* airline=flight::airlineName(f.callsign);
+    snprintf(text,sizeof(text),"%s%s%s",*f.type?f.type:"—",*airline?"\n":"",airline);
+    setLabel(flightSide,text);
+    flightDetailScroll();
+    lv_obj_invalidate(flightView);
+}
 // 地震速报: the chosen quake large (magnitude coloured by strength), the next few listed under it.
 lv_obj_t *quakeRoot,*quakeMeta,*quakeMag,*quakeLevel,*quakePlace,*quakeDepth,*quakeTime,*quakeNext[4];
 uint32_t quakeColor(unsigned mag){return mag>=60?0xff5a5a:mag>=45?kWarn:mag>=30?kAccent:kMuted;}
@@ -3248,6 +3345,7 @@ void uiInit() {
     else if(guiApp==App::History)initHistory(screen);
     else if(guiApp==App::Daily)initDaily(screen);
     else if(guiApp==App::Quake)initQuake(screen);
+    else if(guiApp==App::FlightRadar)initFlightRadar(screen);
     else if(guiApp==App::Quiz)initQuiz(screen);
     else if(guiApp==App::Hacker)initHacker(screen);
     else if(guiApp==App::Wifi)initWifi(screen);
@@ -3425,6 +3523,7 @@ void uiRender(const Runtime& runtime) {
     } else if(app==App::History){renderHistory(model);
     } else if(app==App::Daily){renderDaily(model);
     } else if(app==App::Quake){renderQuake(model);
+    } else if(app==App::FlightRadar){renderFlightRadar(model);
     } else if(app==App::Quiz){renderQuiz(model);
     } else if(app==App::Hacker){renderHacker(model);
     } else if(app==App::Wifi){renderWifi(model);
@@ -3580,7 +3679,7 @@ unsigned uiFlushPixels(){return flushPixels.load();}
 unsigned uiFlushMicros(){return flushMicros.load();}
 unsigned uiMemoryPeak(){return uiPeak.load();}
 // Whether the page itself moves; a footer too long for the bar only scrolls itself (uiAnimate).
-bool bodyAnimating(const Runtime& runtime) {return runtime.power(esp_timer_get_time()/1000000)==Power::Awake&&(runtime.active()==App::Alert||(runtime.active()==App::Torch&&esp_timer_get_time()/1000000-runtime.model.torchChanged<3)||(runtime.active()==App::Stopwatch&&runtime.model.swRunning)||(runtime.active()==App::News&&*runtime.model.liveLines[0])||runtime.active()==App::Sound||(runtime.active()==App::Memo&&(runtime.model.listening()||(runtime.model.memoSavedAt&&esp_timer_get_time()/1000000-runtime.model.memoSavedAt<5)))||((runtime.active()==App::Status||runtime.active()==App::Translate)&&runtime.model.listening())||(runtime.active()==App::Todo&&(runtime.model.listening()||runtime.model.todoRinging))||((runtime.active()==App::Ledger||runtime.active()==App::Health||runtime.active()==App::Calc||runtime.active()==App::Voice||runtime.active()==App::Alarm||runtime.active()==App::Countdown||speaksToo(runtime.active()))&&runtime.model.listening())||(runtime.active()==App::Wheel&&(runtime.model.listening()||(runtime.model.wheelSpunAt&&uint64_t(esp_timer_get_time())-runtime.model.wheelSpunAt<Model::kWheelSpin+500000)))||(runtime.active()==App::Dictation&&(runtime.model.listening()||(runtime.model.dictationAt&&esp_timer_get_time()/1000000-runtime.model.dictationAt<5)))||*runtime.model.pairingCode||(runtime.model.live&&runtime.model.livePhase==LivePhase::Loading&&runtime.active()!=App::Home&&runtime.active()!=App::Focus&&runtime.active()!=App::Menu&&runtime.active()!=App::Settings&&runtime.active()!=App::Words&&!keepsContent(runtime.active(),runtime.model)));}
+bool bodyAnimating(const Runtime& runtime) {return runtime.power(esp_timer_get_time()/1000000)==Power::Awake&&(runtime.active()==App::Alert||(runtime.active()==App::Torch&&esp_timer_get_time()/1000000-runtime.model.torchChanged<3)||(runtime.active()==App::Stopwatch&&runtime.model.swRunning)||(runtime.active()==App::News&&*runtime.model.liveLines[0])||runtime.active()==App::Sound||(runtime.active()==App::FlightRadar&&runtime.model.page.flights.count&&runtime.model.livePhase==LivePhase::Ready)||(runtime.active()==App::Memo&&(runtime.model.listening()||(runtime.model.memoSavedAt&&esp_timer_get_time()/1000000-runtime.model.memoSavedAt<5)))||((runtime.active()==App::Status||runtime.active()==App::Translate)&&runtime.model.listening())||(runtime.active()==App::Todo&&(runtime.model.listening()||runtime.model.todoRinging))||((runtime.active()==App::Ledger||runtime.active()==App::Health||runtime.active()==App::Calc||runtime.active()==App::Voice||runtime.active()==App::Alarm||runtime.active()==App::Countdown||speaksToo(runtime.active()))&&runtime.model.listening())||(runtime.active()==App::Wheel&&(runtime.model.listening()||(runtime.model.wheelSpunAt&&uint64_t(esp_timer_get_time())-runtime.model.wheelSpunAt<Model::kWheelSpin+500000)))||(runtime.active()==App::Dictation&&(runtime.model.listening()||(runtime.model.dictationAt&&esp_timer_get_time()/1000000-runtime.model.dictationAt<5)))||*runtime.model.pairingCode||(runtime.model.live&&runtime.model.livePhase==LivePhase::Loading&&runtime.active()!=App::Home&&runtime.active()!=App::Focus&&runtime.active()!=App::Menu&&runtime.active()!=App::Settings&&runtime.active()!=App::Words&&!keepsContent(runtime.active(),runtime.model)));}
 bool uiAnimating(const Runtime& runtime) {return bodyAnimating(runtime)||(footerScrolling&&runtime.power(esp_timer_get_time()/1000000)==Power::Awake);}
 void uiCapture(const char* name) {
 #ifdef PASSPORT_DEVICE

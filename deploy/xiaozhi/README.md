@@ -13,7 +13,7 @@ volumes:
 
 ## ASR
 
-优先在线小智（`api.tenclass.net`），失败再懒加载 FunASR / SenseVoiceSmall：
+只走在线小智（`api.tenclass.net`）。失败时返回空文本，不加载 FunASR / SenseVoice，方便 Docker 内存压到 2G。
 
 ```yaml
 selected_module:
@@ -23,9 +23,7 @@ ASR:
   XiaozhiASR:
     type: xiaozhi_fallback
     device_mac: "98:c3:77:f4:45:b8"
-    model_dir: models/SenseVoiceSmall
     output_dir: tmp/
-    language: auto
 ```
 
 ## 其它本批改动

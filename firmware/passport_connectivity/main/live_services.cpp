@@ -1,11 +1,11 @@
 #include "live_services.hpp"
 #include "network_policy.hpp"
 #include "json_output.hpp"
+#include "radio_stations.hpp"
 #ifdef PASSPORT_DEVICE
 #include "board.hpp"
 #include "native_services.hpp"
 #include "voice_add.hpp"
-#include "radio_stations.hpp"
 #endif
 #include <algorithm>
 #include <cstdio>
@@ -123,6 +123,7 @@ bool LiveServices::snapshotJson(char* output,size_t size){
     if(runtime_.active()==App::History){char values[24];snprintf(values,sizeof(values),",\"events\":%u",runtime_.model.eventCount);json.append(values);}
     {const auto& m=runtime_.model;const auto a=runtime_.active();char values[96]{};
      if(a==App::Quake)snprintf(values,sizeof(values),",\"quakes\":%u",m.quakeCount);
+     if(a==App::FlightRadar)snprintf(values,sizeof(values),",\"flights\":%u",m.page.flights.count);
      if(a==App::Hacker)snprintf(values,sizeof(values),",\"stories\":%u",m.storyCount);
      // rows, the one picked, the one whose track is shown, track points, forecast points.
      if(a==App::Typhoon){const auto& t=m.page.typhoon;snprintf(values,sizeof(values),",\"typhoon\":[%u,%u,%u,%u,%u]",t.count,m.typhoonIndex,t.shown,t.points,t.ahead);}
@@ -409,7 +410,7 @@ void LiveServices::action(Key key) {
     if(key==Key::Confirm&&active==App::Podcast) { const auto& m=runtime_.model;if(m.podcastPlayer&&!m.podcastEpisodes&&!m.podcastEpPick&&podcastAsked_>=0)request("toggle"); return; }
     // On the 预警 tab Confirm steps through the warnings' texts instead (Runtime::key).
     const bool warningsShown=active==App::Forecast&&runtime_.model.forecastView==3&&runtime_.model.page.forecast.warnings&&runtime_.model.page.forecast.warnings!=0xff;
-    if(key==Key::Confirm&&!warningsShown&&(active==App::Home||active==App::Monitor||active==App::Codex||active==App::News||active==App::Rate||active==App::History||active==App::Quake||active==App::Hacker||active==App::Forecast||active==App::Typhoon))request("refresh");
+    if(key==Key::Confirm&&!warningsShown&&(active==App::Home||active==App::Monitor||active==App::Codex||active==App::News||active==App::Rate||active==App::History||active==App::Quake||active==App::Hacker||active==App::Forecast||active==App::Typhoon||active==App::FlightRadar))request("refresh");
     if(key==Key::Confirm && (voiceChat(active)||active==App::Dictation||active==App::Radio)) request("toggle");
     // 语音笔记: Confirm on the 录音 row starts listening, and while listening ends it (Runtime::key leaves both alone).
     const auto& m=runtime_.model;
@@ -830,6 +831,17 @@ bool LiveServices::tick(uint64_t now) {
                 }
                 if(m.quakeIndex>=m.quakeCount)m.quakeIndex=0;
             }
+            if(active==App::FlightRadar&&cJSON_IsObject(field(json,"radar"))){
+                auto& v=model.page.flights;const auto* o=field(json,"radar");const cJSON* item;v={};copy(v.center,string(o,"c"));
+                cJSON_ArrayForEach(item,field(o,"f")){
+                    if(v.count==flight::kMax)break;
+                    auto& r=v.rows[v.count++];copy(r.callsign,string(item,"cs"));copy(r.type,string(item,"t"));copy(r.squawk,string(item,"sq"));
+                    r.alt_m=std::clamp(number(item,"a",0),0.0,65535.0);r.speed_kmh=std::clamp(number(item,"s",0),0.0,65535.0);
+                    r.dist_km=std::clamp(number(item,"d",0),0.0,65535.0);r.bearing=std::clamp(number(item,"b",0),0.0,359.0);
+                    r.ground=number(item,"g",0)>0;r.status=static_cast<flight::Status>(std::clamp(number(item,"st",1),0.0,2.0));
+                }
+                if(model.flightIndex>=v.count)model.flightIndex=0;
+            }
             if(active==App::Hacker&&cJSON_IsArray(field(json,"stories"))){
                 auto& m=model;m.storyCount=0;const cJSON* item;
                 cJSON_ArrayForEach(item,field(json,"stories")){
@@ -923,7 +935,7 @@ bool LiveServices::tick(uint64_t now) {
         cJSON_Delete(json); mbedtls_platform_zeroize(&message,sizeof(message)); renderLocal(now);
         printf("SERVICE_APPLIED received=%lu stale=%lu\n",static_cast<unsigned long>(received_),static_cast<unsigned long>(stale_));
     }
-    const uint64_t interval=active==App::Monitor ? 2 : active==App::Codex ? 10 : active==App::Guard ? 30 : active==App::News ? (model.newsPage==1?120:0) : active==App::Rate||active==App::Forecast||active==App::Macro ? 1800 : active==App::Stock ? 20 : active==App::Quake ? 300 : active==App::Hacker ? 900 : active==App::Typhoon ? 1800 : active==App::Train ? 300 : active==App::Hot ? 600 : (active==App::Home) ?
+    const uint64_t interval=active==App::Monitor ? 2 : active==App::Codex ? 10 : active==App::Guard ? 30 : active==App::News ? (model.newsPage==1?120:0) : active==App::Rate||active==App::Forecast||active==App::Macro ? 1800 : active==App::Stock ? 20 : active==App::Quake ? 300 : active==App::FlightRadar ? 45 : active==App::Hacker ? 900 : active==App::Typhoon ? 1800 : active==App::Train ? 300 : active==App::Hot ? 600 : (active==App::Home) ?
 #ifdef PASSPORT_DEVICE
         weatherRefreshSeconds(model.weatherReading.known)
 #else
