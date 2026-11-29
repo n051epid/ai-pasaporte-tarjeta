@@ -48,7 +48,9 @@ struct Json{cJSON* value{};~Json(){cJSON_Delete(value);}Json()=default;explicit 
 bool nvsString(nvs_handle_t h,const char* key,char* out,size_t capacity){size_t n=capacity;return nvs_get_str(h,key,out,&n)==ESP_OK&&n>1&&n<=capacity;}
 // Host of an https:// OTA URL for the Black Dove activation hint (no path, no port).
 void otaHost(const char* ota,char* out,size_t capacity){
-    if(!out||!capacity)return;out[0]=0;if(!ota||!*ota)return;
+    if(!out||!capacity)return;
+    out[0]=0;
+    if(!ota||!*ota)return;
     const char* p=ota;if(!strncmp(p,"https://",8))p+=8;else if(!strncmp(p,"http://",7))p+=7;
     const char* end=p;while(*end&&*end!='/'&&*end!=':')++end;
     const size_t n=std::min(size_t(end-p),capacity-1);memcpy(out,p,n);out[n]=0;
