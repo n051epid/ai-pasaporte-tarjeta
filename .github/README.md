@@ -1,7 +1,8 @@
-# ai-passport-all-in-one
+# AI Passport · SoloWorks 独立分支
 
-AI Passport 胸牌（ESP32-C3、8 MB Flash、无 PSRAM、240×320 屏、三个按键）的自制固件，C++20 + ESP-IDF 6.1 + LVGL 9.5。
-这里是 **0.5.48** 的源码；[最近发布的固件为 0.5.48](https://github.com/KevinCJM/ai-passport-all-in-one/releases/tag/v0.5.48)。
+AI Passport 胸牌（ESP32-C3、8 MB Flash、无 PSRAM、240×320 屏、三个按键）的独立开发固件，C++20 + ESP-IDF 6.1 + LVGL 9.5。
+
+本仓库从 [KevinCJM/ai-passport-all-in-one](https://github.com/KevinCJM/ai-passport-all-in-one) 0.5.48 起步，但已作为独立项目继续开发，**不再跟踪或同步原仓库**。后续功能、发布与问题修复均以本仓库为准。
 
 主页是时钟和天气，默认菜单六页、共 48 项功能（每页 8 个，均少于 9 个，九宫格不溢出）：
 
@@ -197,11 +198,13 @@ tests/                          电脑助手与固件数据解析的宿主测试
 
 ## 下载固件
 
-- [0.5.48 完整固件包](https://github.com/KevinCJM/ai-passport-all-in-one/releases/download/v0.5.48/ai-passport-0.5.48-esp32c3.zip)：应用、引导程序、分区表、唤醒词模型及刷机说明。
-- [仅应用 passport_device.bin](https://github.com/KevinCJM/ai-passport-all-in-one/releases/download/v0.5.48/passport_device.bin)：已安装本项目固件时使用。
-- [SHA256SUMS](https://github.com/KevinCJM/ai-passport-all-in-one/releases/download/v0.5.48/SHA256SUMS)：下载校验。
+本仓库以源码编译为主，尚未在本仓库建立 Release。以下链接只指向 **历史基线 0.5.48**，供对照旧固件使用，不代表本仓库当前代码，也不会随本仓库更新：
 
-适用于上述 ESP32-C3、8 MB Flash、无PSRAM的 AI Passport。升级保留原分区表和设置，只写应用；首次安装按下文「刷机」操作。下载包解压后的文件布局与编译产物一致。
+- [0.5.48 完整固件包（历史基线）](https://github.com/KevinCJM/ai-passport-all-in-one/releases/download/v0.5.48/ai-passport-0.5.48-esp32c3.zip)：应用、引导程序、分区表、唤醒词模型及刷机说明。
+- [仅应用 passport_device.bin（历史基线）](https://github.com/KevinCJM/ai-passport-all-in-one/releases/download/v0.5.48/passport_device.bin)：已安装旧版固件时使用。
+- [SHA256SUMS（历史基线）](https://github.com/KevinCJM/ai-passport-all-in-one/releases/download/v0.5.48/SHA256SUMS)：下载校验。
+
+当前独立版本请按下面的「编译」与「刷机」章节从源码构建。升级保留原分区表和设置，只写应用；首次安装按下文「刷机」操作。
 
 ## 编译
 
@@ -282,7 +285,7 @@ python -m esptool --chip esp32c3 -p PORT -b 921600 write-flash \
 
 ### 1. 安装
 
-安装包在 [Releases › 电脑助手 0.1.25 预览版](https://github.com/KevinCJM/ai-passport-all-in-one/releases/tag/assistant-v0.1.25-preview)：Mac 下载 `…-macos-arm64.pkg`，Windows 下载 `…-windows-x64.zip`，可用同页的 `SHA256SUMS` 校验。
+历史基线版本的电脑助手安装包仍在[原仓库 Releases](https://github.com/KevinCJM/ai-passport-all-in-one/releases/tag/assistant-v0.1.25-preview)，仅作对照；本仓库独立开发后请优先从源码运行或自行打包，后续发布以本仓库为准。
 
 **Mac**：双击 `.pkg` 安装，助手会装进「应用程序」。安装包没有签名和 Apple 公证，双击安装包或第一次打开时如果提示无法验证，到「系统设置 › 隐私与安全性」点「仍要打开」。
 
