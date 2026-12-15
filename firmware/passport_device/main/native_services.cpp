@@ -1694,22 +1694,35 @@ void NativeServices::flightRadar(){
 }
 // 景点卡牌纪念卡全屏图下载：fetch 的 sink 流式把 240×320 RGB565 写进 Flash 分区（不走 JSON/堆）。
 namespace {
-struct PhotoSink { card_photo::Writer writer; };
+struct PhotoSink { card_photo::Writer writer; bool begun{false}; };
 bool photoSink(void* ctx, const char* data, size_t len) {
     auto* s = static_cast<PhotoSink*>(ctx);
     // 首次 data==nullptr 是 fetch 的 reset 信号：重新开始写分区。
-    if (!data) { card_photo::writeBegin(); s->writer = card_photo::Writer{}; return true; }
-    return card_photo::writeChunk(s->writer, data, len);
+    if (!data) {
+        s->begun = card_photo::writeBegin();
+        s->writer = card_photo::Writer{};
+        return s->begun;
+    }
+    return s->begun && card_photo::writeChunk(s->writer, data, len);
+}
+// 无论本次下载是否成功，都不能把上一次的 writer 游标误判成一张完整图。
+bool finishPhoto(PhotoSink& s) {
+    if (!s.begun) { card_photo::cancelPending(); return false; }
+    s.begun = false;
+    return card_photo::writeFinish(s.writer);
 }
 }  // namespace
 
 // 景点卡牌: 自建后台 (/api/badge/attractions) with the badge MAC as the stable identity.
-// operations: "enter" (my cards), "nearby", "search:<kw>", "card:<poi_id>", "checkin:<id>".
+// operations: "enter" (my cards), "nearby", "search:<kw>", "card:<poi_id>",
+//             "checkinpoi:<poi_id>" (打卡并生成), "checkin:<id>", "open:<id>" (打开已生成卡)。
 void NativeServices::attractions(){
     static constexpr char kBase[]="https://aipassport.soloworks.online/api/badge/attractions";
-    // 打卡要先写库再让后台渲染纪念卡 PNG，耗时更长，给一句明确的加载文案。
-    const bool checking=!strncmp(current_.operation,"checkin:",8);
-    publish(current_,checking?"正在打卡·生成纪念卡…":"正在连接景点服务","loading");
+    const bool checkingPoi=!strncmp(current_.operation,"checkinpoi:",11);
+    const bool checking=checkingPoi||!strncmp(current_.operation,"checkin:",8);
+    const bool opening=!strncmp(current_.operation,"open:",5);
+    // 打卡要写库并渲染纪念卡，打开卡片也要下载 150KB 全屏图：都给全屏加载明确的文案。
+    publish(current_,checking?"正在打卡·生成纪念卡…":opening?"正在加载纪念卡…":"正在连接景点服务","loading");
     uint8_t raw[6]{};esp_read_mac(raw,ESP_MAC_WIFI_STA);
     char deviceId[24]{};snprintf(deviceId,sizeof(deviceId),"%02x:%02x:%02x:%02x:%02x:%02x",raw[0],raw[1],raw[2],raw[3],raw[4],raw[5]);
     // MAC 只是身份/展示，后端鉴权靠固件 NVS 里的 64 位 api_token（Bearer）。只公开 MAC 不会被人冒充。
@@ -1727,18 +1740,54 @@ void NativeServices::attractions(){
         snprintf(url,sizeof(url),"%s/nearby?lat=%.4f&lng=%.4f&radius=8000",kBase,lat,lon);
     }else if(searching){
         char q[64]{};urlEncode(q,sizeof(q),op+7);snprintf(url,sizeof(url),"%s/search?keywords=%s",kBase,q);
-    }else if(!strncmp(op,"card:",5)){
-        snprintf(url,sizeof(url),"%s/cards",kBase);snprintf(post,sizeof(post),"{\"poi_id\":\"%.40s\"}",op+5);
+    }else if(checkingPoi||!strncmp(op,"card:",5)){
+        // 附近景点确认：先建卡（已存在则复用），再调打卡接口生成纪念卡。
+        snprintf(url,sizeof(url),"%s/cards",kBase);
+        snprintf(post,sizeof(post),"{\"poi_id\":\"%.40s\"}",op+(checkingPoi?11:5));
     }else if(!strncmp(op,"checkin:",8)){
         snprintf(url,sizeof(url),"%s/cards/%s/checkin",kBase,op+8);snprintf(post,sizeof(post),"{}");
+    }else if(opening){
+        // 我的卡牌确认：本地不存图，直接按卡 id 从服务器拉已生成的 RGB565 全屏卡。
+        const unsigned long id=strtoul(op+5,nullptr,10);
+        if(!id){publish(current_,"卡片编号无效","error");return;}
+        snprintf(url,sizeof(url),"%s/cards/%lu/image/raw",kBase,id);
     }else{  // "enter" / "me": the card list
         snprintf(url,sizeof(url),"%s/cards",kBase);
     }
     std::unique_ptr<char[]> data(new(std::nothrow) char[6144]);
     if(!data){publish(current_,"内存不足","error");return;}
+    // 打开卡片是纯二进制下载：不解析 JSON，直接写 Flash 分区并交给 UI 全屏展示。
+    if(opening){
+        card_photo::cancelPending();
+        static PhotoSink sink{};
+        const bool got=fetch(url,nullptr,0,photoSink,&sink,nullptr,nullptr,headers);
+        const bool ok=finishPhoto(sink);
+        ESP_LOGI("ATTR","open: raw got=%d written=%u/%u ok=%d",got,sink.writer.offset,card_photo::kImageBytes,ok);
+        if(!got||!ok||cancelled()){
+            if(!cancelled())publish(current_,"纪念卡加载失败","error");
+            return;
+        }
+        publish(current_,"已打开纪念卡","ready");
+        return;
+    }
     if(!fetch(url,data.get(),6144,nullptr,nullptr,*post?post:nullptr,nullptr,headers)){
         if(!cancelled())publish(current_,"景点服务不可用","error");
         return;
+    }
+    if(checkingPoi){
+        // 建卡成功后必须再打一次卡；后端在打卡接口里生成 PNG/RGB565 并返回 raw_url。
+        uint32_t cardId=0;
+        { Json created(cJSON_Parse(data.get()));
+          const double id=created.value?num(created.value,"id"):NAN;
+          if(std::isfinite(id)&&id>0)cardId=uint32_t(id); }
+        if(cancelled())return;
+        if(!cardId){publish(current_,"建卡失败","error");return;}
+        snprintf(url,sizeof(url),"%s/cards/%lu/checkin",kBase,(unsigned long)cardId);
+        snprintf(post,sizeof(post),"{}");
+        if(!fetch(url,data.get(),6144,nullptr,nullptr,post,nullptr,headers)){
+            if(!cancelled())publish(current_,"打卡失败","error");
+            return;
+        }
     }
     Json json(cJSON_Parse(data.get()));data.reset();
     if(!json.value){publish(current_,"景点数据解析失败","error");return;}
@@ -1773,7 +1822,7 @@ void NativeServices::attractions(){
     if(!wantPois&&!v.card_count){publish(current_,"还没有纪念卡","ready");return;}
     if(wantPois&&!v.poi_count){publish(current_,"附近暂无景区","ready");return;}
     // 打卡成功后把后台生成的 240×320 RGB565 全屏纪念卡下载进 Flash 分区，交给 UI 全屏显示。
-    // 不阻塞主流程：失败就取消，用户仍能看到打卡结果文字。
+    // 下载失败只影响出图，打卡结果文字仍然保留。
     if(checking){
         const char* raw=str(json.value,"raw_url");
         char rawUrl[288]{};
@@ -1784,7 +1833,7 @@ void NativeServices::attractions(){
             card_photo::cancelPending();
             static PhotoSink sink{};
             const bool got=fetch(rawUrl,nullptr,0,photoSink,&sink,nullptr,nullptr,headers);
-            const bool ok=card_photo::writeFinish(sink.writer);  // 无论成败都解除 busy
+            const bool ok=finishPhoto(sink);
             ESP_LOGI("ATTR","checkin: raw got=%d written=%u/%u ok=%d",got,sink.writer.offset,card_photo::kImageBytes,ok);
         }
     }

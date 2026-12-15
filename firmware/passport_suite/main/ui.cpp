@@ -1236,7 +1236,6 @@ void renderFlightRadar(const Model& m){
 // 景点卡牌: a tab (附近景点 / 我的卡牌) and a compact selectable list.
 lv_obj_t *atrRoot,*atrMeta,*atrHead,*atrDetail;
 lv_obj_t *atrRows[7];
-lv_obj_t *atrSpinner{nullptr};   // 打卡时的转圈动画，盖在详情面板上
 void initAttractions(lv_obj_t* screen){
     // 内容区 35..292；底部 292..320 是全局 footer，按键提示由它绘制，不要在这里重复。
     atrRoot=lv_obj_create(screen);box(atrRoot,0,35,240,257,kBg);
@@ -1249,13 +1248,7 @@ void initAttractions(lv_obj_t* screen){
     atrDetail=label(panel,6,4,204,LV_FONT_DEFAULT,kText);
     lv_obj_set_height(atrDetail,64);lv_label_set_long_mode(atrDetail,LV_LABEL_LONG_WRAP);
     lv_obj_set_style_text_line_space(atrDetail,1,0);
-    // 打卡转圈：盖在详情面板右侧，Loading 且文案含"打卡"时显示。
-    atrSpinner=lv_spinner_create(panel);
-    lv_obj_set_size(atrSpinner,44,44);lv_obj_align(atrSpinner,LV_ALIGN_RIGHT_MID,-10,0);
-    lv_obj_set_style_arc_color(atrSpinner,lv_color_hex(0x5fd3ff),LV_PART_INDICATOR);
-    lv_obj_set_style_arc_width(atrSpinner,4,LV_PART_MAIN);
-    lv_obj_set_style_arc_width(atrSpinner,4,LV_PART_INDICATOR);
-    lv_obj_add_flag(atrSpinner,LV_OBJ_FLAG_HIDDEN);
+    // 加载转圈改由 lv_layer_top 上的全屏遮罩统一处理，详情面板只显示内容。
     for(unsigned i=0;i<7;++i){
         atrRows[i]=textRow(atrRoot,10,134+i*17,220,kMuted);
         lv_obj_set_height(atrRows[i],17);
@@ -1274,13 +1267,10 @@ void renderAttractions(const Model& m){
                  *v.device_id?" · ":"",*v.device_id?v.device_id:"");
         setLabel(atrMeta,text);
     }
-    const bool checking=m.livePhase==LivePhase::Loading&&strstr(m.liveState,"打卡");
-    if(atrSpinner)visible(atrSpinner,checking);   // 打卡才转圈；普通加载不转
     if(m.livePhase==LivePhase::Loading&&*m.liveState){
-        // 打卡时后台要写库并渲染纪念卡 PNG，耗时较久：liveState 已带具体文案
-        // （"正在打卡·生成纪念卡…"），标题行 + 转圈动画，明确告知正在处理。
+        // 具体文案由全屏加载遮罩显示；页面本身保留列表，遮罩退出后继续用。
         setLabel(atrHead,m.liveState);
-        setLabel(atrDetail,checking?"正在生成纪念卡，完成后将全屏展示…":"请稍候…");
+        setLabel(atrDetail,"请稍候…");
     }else if(cards){
         snprintf(text,sizeof(text),"%u 张纪念卡",v.card_count);setLabel(atrHead,text);
         if(v.card_count){
@@ -1346,6 +1336,43 @@ void renderCardPhoto(){
         lv_obj_move_foreground(cardPhotoRoot);
     }else if(!lv_obj_has_flag(cardPhotoRoot,LV_OBJ_FLAG_HIDDEN)){
         lv_obj_add_flag(cardPhotoRoot,LV_OBJ_FLAG_HIDDEN);
+        lv_image_set_src(cardPhotoImg,nullptr);  // 退出后立即释放图像引用（mmap 由 card_photo::dismiss 解除）
+    }
+}
+
+// 景点卡牌全屏加载：打卡生成 / 打开已生成卡都通过这里告诉用户系统在做什么。
+lv_obj_t *atrLoadingRoot{nullptr},*atrLoadingSpinner{nullptr},*atrLoadingText{nullptr};
+void ensureAtrLoadingUI(){
+    if(atrLoadingRoot)return;
+    lv_obj_t* layer=lv_layer_top();
+    atrLoadingRoot=lv_obj_create(layer);
+    lv_obj_set_size(atrLoadingRoot,240,320);lv_obj_set_pos(atrLoadingRoot,0,0);
+    lv_obj_set_style_bg_color(atrLoadingRoot,lv_color_hex(0x07110f),0);
+    lv_obj_set_style_bg_opa(atrLoadingRoot,LV_OPA_80,0);
+    lv_obj_set_style_pad_all(atrLoadingRoot,0,0);lv_obj_set_style_border_width(atrLoadingRoot,0,0);
+    lv_obj_clear_flag(atrLoadingRoot,LV_OBJ_FLAG_SCROLLABLE);
+    atrLoadingSpinner=lv_spinner_create(atrLoadingRoot);
+    lv_obj_set_size(atrLoadingSpinner,64,64);lv_obj_set_pos(atrLoadingSpinner,88,104);
+    lv_obj_set_style_arc_color(atrLoadingSpinner,lv_color_hex(0x5fd3ff),LV_PART_INDICATOR);
+    lv_obj_set_style_arc_width(atrLoadingSpinner,5,LV_PART_MAIN);
+    lv_obj_set_style_arc_width(atrLoadingSpinner,5,LV_PART_INDICATOR);
+    atrLoadingText=label(atrLoadingRoot,20,184,200,LV_FONT_DEFAULT,0xe8f4ef);
+    lv_obj_set_height(atrLoadingText,64);
+    lv_label_set_long_mode(atrLoadingText,LV_LABEL_LONG_WRAP);
+    setTextAlign(atrLoadingText,LV_TEXT_ALIGN_CENTER,0);
+    lv_obj_add_flag(atrLoadingRoot,LV_OBJ_FLAG_HIDDEN);
+}
+void renderAtrLoading(const Runtime& runtime){
+    ensureAtrLoadingUI();
+    const auto& m=runtime.model;
+    const bool loading=runtime.active()==App::Attractions&&runtime.model.live&&
+        m.livePhase==LivePhase::Loading&&*m.liveState&&!card_photo::showing();
+    if(loading){
+        setLabel(atrLoadingText,m.liveState);
+        if(lv_obj_has_flag(atrLoadingRoot,LV_OBJ_FLAG_HIDDEN))lv_obj_remove_flag(atrLoadingRoot,LV_OBJ_FLAG_HIDDEN);
+        lv_obj_move_foreground(atrLoadingRoot);
+    }else if(!lv_obj_has_flag(atrLoadingRoot,LV_OBJ_FLAG_HIDDEN)){
+        lv_obj_add_flag(atrLoadingRoot,LV_OBJ_FLAG_HIDDEN);
     }
 }
 // 地震速报: the chosen quake large (magnitude coloured by strength), the next few listed under it.
@@ -3785,6 +3812,7 @@ void uiRender(const Runtime& runtime) {
     if(showDashboard){visible(value,false);for(auto* line:lines)visible(line,false);}
     renderConnection(runtime);
     renderCardPhoto();
+    renderAtrLoading(runtime);
     lv_timer_handler();lv_refr_now(display);trackUiMemory();
 }
 bool bodyAnimating(const Runtime& runtime);
@@ -3796,6 +3824,7 @@ void uiAnimate(const Runtime& runtime){
     if(bodyAnimating(runtime)||!uiPreparedFor(runtime.active())){uiRender(runtime);return;}
     renderChrome(runtime);
     renderCardPhoto();
+    renderAtrLoading(runtime);
     lv_timer_handler();lv_refr_now(display);trackUiMemory();
 }
 unsigned uiTextLines(const char* s,int width){unsigned n=0;while(*s){s=lineEnd(s,width);++n;}return n;}

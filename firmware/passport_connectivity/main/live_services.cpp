@@ -406,12 +406,12 @@ void LiveServices::action(Key key) {
     if(key==Key::Confirm&&active==App::Radio&&(runtime_.model.radioList||runtime_.model.radioPlay||runtime_.model.radioArea))return;
     if(key==Key::Confirm&&runtime_.model.livePhase==LivePhase::Error&&active!=App::Macro) { request("enter");runtime_.model.livePhase=LivePhase::Loading;loadingAt_=requestedAt_=esp_timer_get_time()/1000000;return; }
     if(key==Key::Confirm&&active==App::Daily) { request("say"); return; }
-    // 景点卡牌: Confirm on 附近景点 generates a card for the selected POI; on 我的卡牌 checks in.
+    // 景点卡牌: 附近景点按确认=打卡并生成纪念卡；我的卡牌按确认=从服务器打开已生成卡。
     if(key==Key::Confirm&&active==App::Attractions){
         const auto& v=runtime_.model.page.attractions;
-        char op[48];
-        if(v.tab==attractions::Tab::Nearby){ if(!v.poi_count) return; snprintf(op,sizeof(op),"card:%s",v.pois[v.poi_index].id); }
-        else { if(!v.card_count) return; snprintf(op,sizeof(op),"checkin:%lu",(unsigned long)v.cards[v.card_index].id); }
+        char op[64];
+        if(v.tab==attractions::Tab::Nearby){ if(!v.poi_count) return; snprintf(op,sizeof(op),"checkinpoi:%s",v.pois[v.poi_index].id); }
+        else { if(!v.card_count) return; snprintf(op,sizeof(op),"open:%lu",(unsigned long)v.cards[v.card_index].id); }
         request(op); return;
     }
     // Confirm on the list opens the player (tick asks for the program); in the player it plays or pauses.
