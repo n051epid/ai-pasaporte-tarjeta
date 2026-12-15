@@ -1,13 +1,13 @@
 #pragma once
-// 打卡成功后胸牌全屏显示的纪念卡缩略图。
+// 打卡成功后胸牌全屏显示的纪念卡，格式与身份牌照片完全一致：
+// 240×320 RGB565 原始像素，写入 Flash 独立分区后 mmap，lv_image_dsc_t 零解码显示。
 //
-// 数据由 native 任务（HTTPS 下载）写入，UI 任务读取显示，二者同进程不同任务，
-// 因此用一块静态缓冲 + 原子状态传递，避免走 JSON（二进制不适合）或堆（ESP32-C3
-// 无 PSRAM，堆紧张）。缓冲是全局静态的，不占堆、不产生碎片。
+// 为什么不再用 I4 缩略图：I4 索引色在 LVGL variable-src 路径下调色板/缩放处理脆弱，
+// 实测打卡后不出图；而 RGB565 + 分区 mmap 正是身份牌照片走通的路径，1:1 全屏、零堆占用。
 //
-// 图片是 LVGL 9 的 I4 索引色内存图像：12B header + 16×4B 调色板 + 120×160/2 索引，
-// 共 9676B。LVGL 的 bin decoder 对 LV_IMAGE_SRC_VARIABLE 直接把 data 前 64B 当调色板，
-// 其后当 4bit 索引，无需解码器（LV_USE_PNG/JPEG 均为 0）。
+// 数据流（跨 native 下载任务与 UI 任务，同进程）：
+//   native: writeBegin -> writeChunk*(HTTP sink) -> writeFinish(++revision, state=Pending)
+//   UI:     takePending -> image()(按 revision 变化 mmap) -> 全屏显示 -> dismiss(任意键)
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -15,57 +15,112 @@
 
 #include "lvgl.h"
 
+#ifdef PASSPORT_DEVICE
+#include "esp_partition.h"
+#endif
+
 namespace passport {
 namespace card_photo {
 
-constexpr int kW = 120, kH = 160;
-constexpr size_t kPaletteBytes = 16 * 4;             // 16 个 lv_color32_t
-constexpr size_t kIndexBytes = (kW / 2) * kH;        // 9600
-constexpr size_t kDataBytes = kPaletteBytes + kIndexBytes;
-constexpr size_t kTotalBytes = 12 + kDataBytes;      // 9676
+constexpr int kW = 240, kH = 320;
+constexpr uint32_t kImageBytes = kW * kH * 2;   // 153600
+// Flash 未分配区：identity 0x630000/0x40000, model 0x670000/0x40000,
+// memo 0x6B0000/0x20000, 本纪念卡从 0x6D0000 起，0x30000(192KB) 足够放 150KB 图。
+constexpr uint32_t kPartAt = 0x6D0000, kPartBytes = 0x30000;
 
-// 状态：0 空闲；1 native 已写好待显示；2 UI 正在全屏显示。
+// 状态机：0 空闲；1 已写好待显示；2 UI 全屏显示中。
 enum class State : uint8_t { Idle = 0, Pending = 1, Showing = 2 };
 inline std::atomic<uint8_t> state{static_cast<uint8_t>(State::Idle)};
+inline std::atomic<uint32_t> revision{0};   // 每次写入前后自增，UI 据此 munmap/remap
+inline std::atomic<bool> busy{false};       // 写入期间 UI 不映射
 
-// LVGL 图片描述符 + 数据缓冲，静态分配。
-inline lv_image_dsc_t dsc{};
-inline uint8_t data[kDataBytes]{};
+// 流式写入游标：HTTP chunk 长度不定，esp_partition_write 要求 4 字节对齐。
+struct Writer {
+    uint32_t offset{0};       // 已写入分区的字节数（4 对齐）
+    uint8_t carry[4]{};
+    uint8_t carryLen{0};
+    bool overflow{false};
+};
 
-// 校验一段下载的二进制是否是预期的 I4 图，并拷进静态缓冲。
-// 返回 true 且置 state=Pending 表示可以从 UI 显示。
-inline bool accept(const uint8_t* src, size_t len) {
-    if (!src || len != kTotalBytes) return false;
-    const uint8_t magic = src[0];
-    const uint8_t cf = src[1];
-    const uint16_t w = static_cast<uint16_t>(src[3] | (src[4] << 8));
-    const uint16_t h = static_cast<uint16_t>(src[5] | (src[6] << 8));
-    const uint16_t stride = static_cast<uint16_t>(src[7] | (src[8] << 8));
-    if (magic != 0x19 || cf != 0x09 || w != kW || h != kH || stride != kW / 2) return false;
-    // 防止显示期间被 native 覆盖：只有在 Idle 时接收。
-    uint8_t expected = static_cast<uint8_t>(State::Idle);
-    if (!state.compare_exchange_strong(expected, static_cast<uint8_t>(State::Pending))) return false;
-    memcpy(data, src + 12, kDataBytes);
+#ifdef PASSPORT_DEVICE
+inline const esp_partition_t* region() {
+    static const esp_partition_t* part = [] {
+        const esp_partition_t* found = nullptr;
+        return esp_partition_register_external(nullptr, kPartAt, kPartBytes, "cardphoto",
+                   ESP_PARTITION_TYPE_DATA, static_cast<esp_partition_subtype_t>(0x41), &found) == ESP_OK
+                   ? found : nullptr;
+    }();
+    return part && part->size >= kImageBytes ? part : nullptr;
+}
+#endif
 
-    dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
-    dsc.header.cf = LV_COLOR_FORMAT_I4;
-    dsc.header.flags = 0;
-    dsc.header.w = kW;
-    dsc.header.h = kH;
-    dsc.header.stride = kW / 2;
-    dsc.header.reserved_2 = 0;
-    dsc.data = data;
-    dsc.data_size = kDataBytes;
+// native 任务：开始写入（先让 UI 丢弃旧映射，再擦除分区）。
+inline bool writeBegin() {
+    if (busy.exchange(true)) return false;
+    ++revision;                                   // UI 下次 image() 会 munmap 且不映射
+    state.store(static_cast<uint8_t>(State::Idle));
+#ifdef PASSPORT_DEVICE
+    const auto* part = region();
+    if (!part || esp_partition_erase_range(part, 0, kPartBytes) != ESP_OK) {
+        busy = false; ++revision; return false;
+    }
+#endif
     return true;
 }
 
-// UI: 取出待显示的图片。返回 true 表示有新的 pending（调用方应显示并标记 showing）。
+// native 任务：写入一块（sink 回调里调用），内部处理 4 字节对齐。
+inline bool writeChunk(Writer& w, const void* data, size_t len) {
+    if (w.overflow || !data) return !w.overflow;
+    const uint8_t* p = static_cast<const uint8_t*>(data);
+    if (w.offset + w.carryLen + len > kImageBytes) { w.overflow = true; return false; }
+#ifdef PASSPORT_DEVICE
+    const auto* part = region();
+    if (!part) { w.overflow = true; return false; }
+    while (w.carryLen) {
+        w.carry[w.carryLen++] = *p++; --len;
+        if (w.carryLen == 4) {
+            if (esp_partition_write(part, w.offset, w.carry, 4) != ESP_OK) { w.overflow = true; return false; }
+            w.offset += 4; w.carryLen = 0;
+        }
+        if (!len) break;
+    }
+    const size_t bulk = len & ~size_t(3);
+    if (bulk) {
+        if (esp_partition_write(part, w.offset, p, bulk) != ESP_OK) { w.overflow = true; return false; }
+        w.offset += static_cast<uint32_t>(bulk); p += bulk; len -= bulk;
+    }
+    while (len) { w.carry[w.carryLen++] = *p++; --len; }
+#else
+    w.offset += static_cast<uint32_t>(len);
+#endif
+    return true;
+}
+
+// native 任务：收尾校验，发布新图（Pending）。
+inline bool writeFinish(Writer& w) {
+#ifdef PASSPORT_DEVICE
+    if (!w.overflow && w.carryLen) {
+        const auto* part = region();
+        uint8_t tail[4]{};
+        memcpy(tail, w.carry, w.carryLen);
+        if (!part || esp_partition_write(part, w.offset, tail, 4) != ESP_OK) w.overflow = true;
+        else w.offset += 4;
+    }
+#endif
+    const bool ok = !w.overflow && w.offset == kImageBytes;
+    busy = false;
+    ++revision;
+    if (ok) state.store(static_cast<uint8_t>(State::Pending));
+    return ok;
+}
+
+// UI：取出待显示的图（Pending -> Showing）。
 inline bool takePending() {
     uint8_t expected = static_cast<uint8_t>(State::Pending);
     return state.compare_exchange_strong(expected, static_cast<uint8_t>(State::Showing));
 }
 
-// 任意键关闭：从 Showing 回到 Idle。
+// 任意键关闭：Showing -> Idle。
 inline bool dismiss() {
     uint8_t expected = static_cast<uint8_t>(State::Showing);
     return state.compare_exchange_strong(expected, static_cast<uint8_t>(State::Idle));
@@ -77,6 +132,43 @@ inline void cancelPending() {
 }
 
 inline bool showing() { return state.load() == static_cast<uint8_t>(State::Showing); }
+inline bool writing() { return busy.load(); }
+
+// UI：按 revision 变化重新映射分区，返回可直接 lv_image_set_src 的描述符。
+// 写入期间或尚无有效数据时返回 nullptr。
+inline const lv_image_dsc_t* image() {
+#ifdef PASSPORT_DEVICE
+    static const esp_partition_t* part = region();
+    static const uint8_t* mapped = nullptr;
+    static esp_partition_mmap_handle_t mapping{};
+    static bool mappedOk = false;
+    static uint32_t loadedRevision = UINT32_MAX;
+    static lv_image_dsc_t dsc{};
+
+    const auto current = revision.load();
+    if (current != loadedRevision) {
+        if (mappedOk) { esp_partition_munmap(mapping); mappedOk = false; mapped = nullptr; }
+        loadedRevision = current;
+        if (!busy.load() && part &&
+            esp_partition_mmap(part, 0, kImageBytes, ESP_PARTITION_MMAP_DATA,
+                               reinterpret_cast<const void**>(&mapped), &mapping) == ESP_OK) {
+            mappedOk = true;
+            dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
+            dsc.header.cf = LV_COLOR_FORMAT_RGB565;
+            dsc.header.flags = 0;
+            dsc.header.w = kW;
+            dsc.header.h = kH;
+            dsc.header.stride = kW * 2;
+            dsc.header.reserved_2 = 0;
+            dsc.data = mapped;
+            dsc.data_size = kImageBytes;
+        }
+    }
+    return mappedOk ? &dsc : nullptr;
+#else
+    return nullptr;
+#endif
+}
 
 }  // namespace card_photo
 }  // namespace passport

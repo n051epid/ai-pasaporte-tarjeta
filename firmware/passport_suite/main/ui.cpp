@@ -1236,6 +1236,7 @@ void renderFlightRadar(const Model& m){
 // 景点卡牌: a tab (附近景点 / 我的卡牌) and a compact selectable list.
 lv_obj_t *atrRoot,*atrMeta,*atrHead,*atrDetail;
 lv_obj_t *atrRows[7];
+lv_obj_t *atrSpinner{nullptr};   // 打卡时的转圈动画，盖在详情面板上
 void initAttractions(lv_obj_t* screen){
     // 内容区 35..292；底部 292..320 是全局 footer，按键提示由它绘制，不要在这里重复。
     atrRoot=lv_obj_create(screen);box(atrRoot,0,35,240,257,kBg);
@@ -1248,6 +1249,13 @@ void initAttractions(lv_obj_t* screen){
     atrDetail=label(panel,6,4,204,LV_FONT_DEFAULT,kText);
     lv_obj_set_height(atrDetail,64);lv_label_set_long_mode(atrDetail,LV_LABEL_LONG_WRAP);
     lv_obj_set_style_text_line_space(atrDetail,1,0);
+    // 打卡转圈：盖在详情面板右侧，Loading 且文案含"打卡"时显示。
+    atrSpinner=lv_spinner_create(panel);
+    lv_obj_set_size(atrSpinner,44,44);lv_obj_align(atrSpinner,LV_ALIGN_RIGHT_MID,-10,0);
+    lv_obj_set_style_arc_color(atrSpinner,lv_color_hex(0x5fd3ff),LV_PART_INDICATOR);
+    lv_obj_set_style_arc_width(atrSpinner,4,LV_PART_MAIN);
+    lv_obj_set_style_arc_width(atrSpinner,4,LV_PART_INDICATOR);
+    lv_obj_add_flag(atrSpinner,LV_OBJ_FLAG_HIDDEN);
     for(unsigned i=0;i<7;++i){
         atrRows[i]=textRow(atrRoot,10,134+i*17,220,kMuted);
         lv_obj_set_height(atrRows[i],17);
@@ -1266,11 +1274,13 @@ void renderAttractions(const Model& m){
                  *v.device_id?" · ":"",*v.device_id?v.device_id:"");
         setLabel(atrMeta,text);
     }
+    const bool checking=m.livePhase==LivePhase::Loading&&strstr(m.liveState,"打卡");
+    if(atrSpinner)visible(atrSpinner,checking);   // 打卡才转圈；普通加载不转
     if(m.livePhase==LivePhase::Loading&&*m.liveState){
         // 打卡时后台要写库并渲染纪念卡 PNG，耗时较久：liveState 已带具体文案
-        // （"正在打卡·生成纪念卡…"），显示在标题行，避免看起来像没反应。
+        // （"正在打卡·生成纪念卡…"），标题行 + 转圈动画，明确告知正在处理。
         setLabel(atrHead,m.liveState);
-        setLabel(atrDetail,"请稍候…");
+        setLabel(atrDetail,checking?"正在生成纪念卡，完成后将全屏展示…":"请稍候…");
     }else if(cards){
         snprintf(text,sizeof(text),"%u 张纪念卡",v.card_count);setLabel(atrHead,text);
         if(v.card_count){
@@ -1302,7 +1312,8 @@ void renderAttractions(const Model& m){
     }
 }
 
-// 打卡成功后全屏显示纪念卡缩略图：覆盖在 lv_layer_top，独立于页面切换；任意键关闭。
+// 打卡成功后全屏显示纪念卡：240×320 RGB565，与身份牌照片同一显示路径。
+// 覆盖在 lv_layer_top，独立于页面切换；任意键关闭。
 lv_obj_t *cardPhotoRoot{nullptr},*cardPhotoImg{nullptr},*cardPhotoHint{nullptr};
 void ensureCardPhotoUI(){
     if(cardPhotoRoot)return;
@@ -1315,19 +1326,18 @@ void ensureCardPhotoUI(){
     lv_obj_clear_flag(cardPhotoRoot,LV_OBJ_FLAG_SCROLLABLE);
     cardPhotoImg=lv_image_create(cardPhotoRoot);
     lv_obj_set_size(cardPhotoImg,240,320);
-    lv_image_set_src(cardPhotoImg,&card_photo::dsc);
-    lv_image_set_scale(cardPhotoImg,512);   // LVGL: 256 = 1x；120×160 放大 2 倍填满屏幕
-    lv_obj_set_align(cardPhotoImg,LV_ALIGN_CENTER);
-    cardPhotoHint=label(cardPhotoRoot,0,296,240,LV_FONT_DEFAULT,0xb9975b);
+    lv_obj_set_pos(cardPhotoImg,0,0);        // 240×320 原始尺寸，1:1 全屏，无需缩放
+    cardPhotoHint=label(cardPhotoRoot,0,300,240,LV_FONT_DEFAULT,0xb9975b);
     setLabel(cardPhotoHint,"任意键返回");setTextAlign(cardPhotoHint,LV_TEXT_ALIGN_CENTER,0);
+    lv_obj_set_style_bg_opa(cardPhotoHint,LV_OPA_60,0);
     lv_obj_add_flag(cardPhotoRoot,LV_OBJ_FLAG_HIDDEN);
 }
 void renderCardPhoto(){
     if(card_photo::takePending()){
         ensureCardPhotoUI();
-        // 同一张 dsc 可能被多次显示：先置空再设回，强制 LVGL 丢弃解码缓存重读新数据。
+        // mmap 到的是分区里的新数据；先置空再设回，强制 LVGL 丢弃图像解码缓存重读。
         lv_image_set_src(cardPhotoImg,nullptr);
-        lv_image_set_src(cardPhotoImg,&card_photo::dsc);
+        if(const auto* dsc=card_photo::image())lv_image_set_src(cardPhotoImg,dsc);
     }
     // showing 状态是显示与否的唯一来源：dismiss() 后下一帧自动隐藏。
     if(!cardPhotoRoot)return;

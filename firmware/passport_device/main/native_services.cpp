@@ -8,6 +8,7 @@
 #include "voice_add.hpp"
 #include "cJSON.h"
 #include "esp_crt_bundle.h"
+#include "esp_log.h"
 #include "esp_app_desc.h"
 #include "esp_timer.h"
 #include "esp_heap_caps.h"
@@ -1691,15 +1692,14 @@ void NativeServices::flightRadar(){
     }
     publish(current_,"已更新","ready");
 }
-// 景点卡牌纪念卡缩略图下载：fetch 的 sink 流式接收二进制（不走 JSON/堆）。
+// 景点卡牌纪念卡全屏图下载：fetch 的 sink 流式把 240×320 RGB565 写进 Flash 分区（不走 JSON/堆）。
 namespace {
-struct ThumbSink { uint8_t buf[card_photo::kTotalBytes]; size_t used; bool overflow; };
-bool thumbSink(void* ctx, const char* data, size_t len) {
-    auto* s = static_cast<ThumbSink*>(ctx);
-    if (s->used + len > sizeof(s->buf)) { s->overflow = true; return false; }
-    memcpy(s->buf + s->used, data, len);
-    s->used += len;
-    return true;
+struct PhotoSink { card_photo::Writer writer; };
+bool photoSink(void* ctx, const char* data, size_t len) {
+    auto* s = static_cast<PhotoSink*>(ctx);
+    // 首次 data==nullptr 是 fetch 的 reset 信号：重新开始写分区。
+    if (!data) { card_photo::writeBegin(); s->writer = card_photo::Writer{}; return true; }
+    return card_photo::writeChunk(s->writer, data, len);
 }
 }  // namespace
 
@@ -1772,19 +1772,20 @@ void NativeServices::attractions(){
     }
     if(!wantPois&&!v.card_count){publish(current_,"还没有纪念卡","ready");return;}
     if(wantPois&&!v.poi_count){publish(current_,"附近暂无景区","ready");return;}
-    // 打卡成功后把后台生成的纪念卡缩略图下载下来，交给 UI 全屏显示。
-    // 不阻塞主流程：失败就保持原样，用户仍能看到打卡结果文字。
+    // 打卡成功后把后台生成的 240×320 RGB565 全屏纪念卡下载进 Flash 分区，交给 UI 全屏显示。
+    // 不阻塞主流程：失败就取消，用户仍能看到打卡结果文字。
     if(checking){
-        const char* thumb=str(json.value,"thumb_url");
-        char thumbUrl[288]{};
-        if(thumb&&*thumb)snprintf(thumbUrl,sizeof(thumbUrl),"https://aipassport.soloworks.online%s",thumb);
-        else if(v.card_count)snprintf(thumbUrl,sizeof(thumbUrl),"%s/cards/%lu/thumb",kBase,(unsigned long)v.cards[0].id);
-        if(*thumbUrl&&!cancelled()){
+        const char* raw=str(json.value,"raw_url");
+        char rawUrl[288]{};
+        if(raw&&*raw)snprintf(rawUrl,sizeof(rawUrl),"https://aipassport.soloworks.online%s",raw);
+        else if(v.card_count)snprintf(rawUrl,sizeof(rawUrl),"%s/cards/%lu/image/raw",kBase,(unsigned long)v.cards[0].id);
+        if(*rawUrl&&!cancelled()){
+            ESP_LOGI("ATTR","checkin: downloading full-screen card %s",rawUrl);
             card_photo::cancelPending();
-            static ThumbSink sink{};sink.used=0;sink.overflow=false;
-            if(fetch(thumbUrl,nullptr,0,thumbSink,&sink,nullptr,nullptr,headers)){
-                if(!sink.overflow)card_photo::accept(sink.buf,sink.used);
-            }
+            static PhotoSink sink{};
+            const bool got=fetch(rawUrl,nullptr,0,photoSink,&sink,nullptr,nullptr,headers);
+            const bool ok=card_photo::writeFinish(sink.writer);  // 无论成败都解除 busy
+            ESP_LOGI("ATTR","checkin: raw got=%d written=%u/%u ok=%d",got,sink.writer.offset,card_photo::kImageBytes,ok);
         }
     }
     publish(current_,"已更新","ready");
