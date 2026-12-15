@@ -122,12 +122,43 @@ def feishu(size, scale=8):
     return image.resize((size, size), Image.LANCZOS)
 
 
+def temple(width, height, scale=8):
+    """景点卡牌: 天坛祈年殿剪影 —— 宝顶 + 三层攒尖圆顶(檐角微翘) + 立柱台基, drawn here."""
+    W, H = width * scale, height * scale
+    image = Image.new('L', (W, H))
+    draw = ImageDraw.Draw(image)
+    X = lambda v: round(v * W)
+    Y = lambda v: round(v * H)
+    # 宝顶
+    draw.ellipse((X(.465), Y(.01), X(.535), Y(.09)), fill=255)
+    # 三层圆顶: (锥顶 y, 檐口 y, 檐半宽), 自下而上收窄; 檐角两端略上翘。
+    for apex, eave, hw in ((.12, .36, .22), (.33, .55, .33), (.52, .75, .45)):
+        pts = []
+        n = 16
+        for i in range(n + 1):
+            t = i / n                       # 0 左檐 .. 1 右檐
+            px = .5 - hw + 2 * hw * t
+            py = apex + (eave - apex) * (2 * t - 1) ** 2   # 抛物线拱顶
+            pts.append((X(px), Y(py)))
+        pts.append((X(.5 + hw), Y(eave - .025)))  # 右檐角上翘
+        pts.append((X(.5), Y(eave)))
+        pts.append((X(.5 - hw), Y(eave - .025)))  # 左檐角上翘
+        draw.polygon(pts, fill=255)
+    # 台基立柱(镂空柱缝)与底座
+    draw.rectangle((X(.33), Y(.76), X(.67), Y(.92)), fill=255)
+    gap = max(1, X(.012))
+    for cx in (.40, .50, .60):
+        draw.line((X(cx), Y(.78), X(cx), Y(.91)), fill=0, width=gap)
+    draw.rectangle((X(.26), Y(.92), X(.74), Y(.97)), fill=255)
+    return image.resize((width, height), Image.LANCZOS)
+
+
 def icon_fonts() -> str:
     """Menu and page icons LVGL's symbols lack: U+E001 robot, U+E003 cloud-sun, U+E004 clock, U+E005 wind, U+E006 chart-line,
     U+E008 fire, U+E009 microphone, U+E00A wallet, U+E00B calculator, U+E00C trophy, U+E00E heartbeat, U+E00F train, U+E010 dove,
-    U+E011 plane (Font Awesome 5 Free, CC BY 4.0, mirrored so they fly left), U+E002 torch, U+E007 tropical cyclone and
-    U+E00D Feishu bird (drawn here). Everything else falls back to the Montserrat font of the same size."""
-    out = '\n// U+E001 robot, U+E003-E00B cloud-sun, clock, wind, chart-line, -, fire, microphone, wallet, calculator, trophy, U+E00E heartbeat, U+E00F train, U+E010 dove / U+E011 plane (mirrored, fly left): Font Awesome 5 Free (CC BY 4.0). U+E002 torch, U+E007 cyclone, U+E00D Feishu bird: drawn by the generator.\n'
+    U+E011 plane (Font Awesome 5 Free, CC BY 4.0, mirrored so they fly left), U+E002 torch, U+E007 tropical cyclone,
+    U+E00D Feishu bird and U+E012 Temple of Heaven (drawn here). Everything else falls back to the Montserrat font of the same size."""
+    out = '\n// U+E001 robot, U+E003-E00B cloud-sun, clock, wind, chart-line, -, fire, microphone, wallet, calculator, trophy, U+E00E heartbeat, U+E00F train, U+E010 dove / U+E011 plane (mirrored, fly left): Font Awesome 5 Free (CC BY 4.0). U+E002 torch, U+E007 cyclone, U+E00D Feishu bird, U+E012 Temple of Heaven: drawn by the generator.\n'
     for size in (20, 24):
         font = ImageFont.truetype(str(AWESOME), size)
 
@@ -146,8 +177,9 @@ def icon_fonts() -> str:
         torch_icon = (torch(round(size * .8), robot[0].height), round(size * .8) + 2, robot[2], robot[3])
         cyclone_icon = (cyclone(robot[0].height), robot[0].height + 2, robot[2], robot[3])
         feishu_icon = (feishu(robot[0].height), robot[0].height + 2, robot[2], robot[3])
+        temple_icon = (temple(round(size * .8), robot[0].height), round(size * .8) + 2, robot[2], robot[3])
         bitmaps, descriptors = [], ['{0, 0, 0, 0, 0, 0}']
-        for image, advance, x0, y1 in (robot, torch_icon, awesome(0xF6C4), awesome(0xF017), awesome(0xF72E), awesome(0xF201), cyclone_icon, awesome(0xF06D), awesome(0xF130), awesome(0xF555), awesome(0xF1EC), awesome(0xF091), feishu_icon, awesome(0xF21E), awesome(0xF238), facing_left(awesome(0xF4BA)), facing_left(awesome(0xF072))):
+        for image, advance, x0, y1 in (robot, torch_icon, awesome(0xF6C4), awesome(0xF017), awesome(0xF72E), awesome(0xF201), cyclone_icon, awesome(0xF06D), awesome(0xF130), awesome(0xF555), awesome(0xF1EC), awesome(0xF091), feishu_icon, awesome(0xF21E), awesome(0xF238), facing_left(awesome(0xF4BA)), facing_left(awesome(0xF072)), temple_icon):
             descriptors.append('{%d, %d, %d, %d, %d, %d}' % (len(bitmaps), advance * 16, image.width, image.height, x0, -y1))
             bitmaps.extend(compress([p >> 4 for p in image.getdata()], image.width, image.height, 4, True))
         metrics = (DONOR.parents[1] / f'src/font/lv_font_montserrat_{size}.c').read_text()
@@ -157,7 +189,7 @@ namespace {{
 static const uint8_t icon_bitmap_{size}[] = {{{','.join(map(str, bitmaps + [0]))}}};
 static const lv_font_fmt_txt_glyph_dsc_t icon_glyphs_{size}[] = {{{', '.join(descriptors)}}};
 static const lv_font_fmt_txt_cmap_t icon_cmaps_{size}[] = {{{{
-    .range_start = 0xE001, .range_length = 17, .glyph_id_start = 1, .unicode_list = nullptr,
+    .range_start = 0xE001, .range_length = 18, .glyph_id_start = 1, .unicode_list = nullptr,
     .glyph_id_ofs_list = nullptr, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY
 }}}};
 static const lv_font_fmt_txt_dsc_t icon_description_{size} = {{

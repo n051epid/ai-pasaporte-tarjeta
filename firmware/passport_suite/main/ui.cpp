@@ -49,6 +49,7 @@ extern const lv_font_t passport_ui_font, passport_status_font, passport_ui_font_
 #define ICON_TRAIN "\xEE\x80\x8F"
 #define ICON_DOVE "\xEE\x80\x90"
 #define ICON_PLANE "\xEE\x80\x91"
+#define ICON_TEMPLE "\xEE\x80\x92"  // 天坛祈年殿，景点卡牌 logo
 namespace {
 // Status sign fallback: the 16 px UI font drawn three times larger, so any GB2312 text typed on the
 // computer still shows at sign size. Softer than the 48 px preset glyphs, but needs no extra flash.
@@ -173,7 +174,7 @@ Badge appBadge(App app){
     case App::Daily: return {"Aa",0x5fd3ff};
     case App::Quake: return {LV_SYMBOL_GPS,0xff8a3d};
     case App::FlightRadar: return {ICON_PLANE,0x5fd3ff};
-    case App::Attractions: return {LV_SYMBOL_IMAGE,0x34d399};
+    case App::Attractions: return {ICON_TEMPLE,0x34d399};
     case App::Quiz: return {"?",0xfbbf24};
     case App::Hacker: return {"Y",0xff6600};
     case App::Wifi: return {LV_SYMBOL_WIFI,0x5fd3ff};

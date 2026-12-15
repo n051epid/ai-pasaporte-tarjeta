@@ -1,0 +1,97 @@
+# 景点卡牌（Attractions）— AI Passport 独立 App
+
+> 一个可直接装进 AI Passport 胸牌的功能页：查找附近景点、打卡、生成并全屏展示一张专属纪念卡。
+> Logo 为**天坛祈年殿**剪影（自定义字形 `U+E012`，见文末「可移植性」）。
+
+## 它做什么
+
+景点卡牌把一个真实世界的位置变成一张可收藏的数字纪念卡：
+
+1. **附近景点**：按胸牌当前定位（或手机配置页写入的坐标）拉取周边景区列表，也可长按上键用语音说景区名搜索。
+2. **打卡生成**：选中景点按确认 → 后台建卡 + 打卡 → 生成一张 900×1200 的纪念卡 PNG（景区照片、名称、地址、打卡时间、收藏序号、坐标、条码）。
+3. **打开卡片**：「我的卡牌」里选中任意一张按确认 → 从服务器下载已生成的卡并全屏展示。已打卡景点再次打卡时直接开卡，不重复生成。
+4. **本地展示**：卡片以 240×320 RGB565 原始像素下发，写入 Flash 独立分区后 mmap 到 LVGL，**1:1 全屏、零解码、零堆占用**，与身份牌照片走同一套显示路径；任意键退出并释放。
+
+整个过程是**全屏转圈 + 当前状态文案**：打卡生成、打开已有卡都有明确反馈，不会让用户对着黑屏猜系统在做什么。
+
+## 按键
+
+| 操作 | 行为 |
+| --- | --- |
+| 上 / 下 | 在景点或卡牌列表中选择 |
+| 确认 | 附近景点页 = 打卡；我的卡牌页 = 打开该卡 |
+| 长按上 / 下 | 在「附近景点 / 我的卡牌」间切页 |
+| 语音说景区名 | 搜索该景区 |
+| 全屏卡任意键 | 关闭卡片返回（确认键同样只关闭，不会误触发打卡） |
+
+## 身份与鉴权
+
+胸牌侧的**身份**和**凭证**是分开的：
+
+- **身份 / 展示**：WiFi MAC。`Device-Id` header 传小写冒号格式，界面和纪念卡上展示去冒号大写格式（如 `98C377F445B8`）。它只用来索引访客，印在卡上给人看。
+- **凭证**：固件 NVS 里的 64 位随机 token，通过 `Authorization: Bearer <token>` 发送。没有它任何接口都返回 401。
+- **绑定（TOFU）**：某 MAC 首次带合法 token 请求时，后端把 token 的 SHA256 存入 `badge_tokens`；之后该 MAC 必须带同一 token。数据库只存哈希，泄露也拿不到凭证。别人即便看到卡上的 MAC 也无法冒充你的胸牌。
+
+## 后端依赖
+
+这个 app **需要一个自建后端**（不在固件仓库内，独立仓库 `xiaozhi-aipassport`）。默认入口：
+
+```
+https://aipassport.soloworks.online/api/badge/attractions
+```
+
+固件侧的地址是编译期宏，可以在 `native_services.cpp::attractions()` 顶部改 `kBase` 指向你自己的服务器。后端为 FastAPI + SQLite + 高德 POI，主要端点：
+
+| 端点 | 用途 |
+| --- | --- |
+| `GET /me` | 会员号 |
+| `GET /nearby?lat=&lng=&radius=` | 附近景区 |
+| `GET /search?keywords=` | 按名搜索 |
+| `GET /cards` | 我的纪念卡 |
+| `POST /cards {"poi_id":...}` | 建卡（返回 `checked_in` 标记） |
+| `POST /cards/{id}/checkin` | 打卡并生成 PNG/RGB565 |
+| `GET /cards/{id}/image` | 下载纪念卡 PNG |
+| `GET /cards/{id}/image/raw` | 下载 240×320 RGB565 全屏图（固件用） |
+
+后端部署、字体、TOFU 绑定与冒烟测试的完整步骤见后端仓库的 `docs/badge-api-deploy.md`。**没有后端时，这个 app 会显示「景点服务不可用」**——它不是一个纯本地 app，这是它与计算器、番茄钟之类最大的区别。
+
+## 编译与烧录
+
+固件是 ESP-IDF 6.1 + LVGL 9 + C++20（ESP32-C3，8MB Flash，240×320 屏，无 PSRAM）。在仓库根目录：
+
+```bash
+./scripts/build_passport_suite.sh device     # 编译物理设备固件
+```
+
+用 esptool 只写应用分区即可，**不要覆盖 NVS**（token 和身份都存在那里）：
+
+```bash
+python -m esptool --chip esp32c3 -p <你的串口> -b 460800 \
+  --before default-reset --after hard-reset write-flash 0x10000 build/passport_device.bin
+```
+
+纪念卡全屏图占用 Flash 数据分区 `0x6D0000`（192KB）。首次部署确认该区间为空，或先整片备份。
+
+## 可移植性：作为一个独立 App
+
+这个 app 的固件侧改动边界是清晰的，方便 fork 后单独取出或移除：
+
+| 位置 | 内容 |
+| --- | --- |
+| `passport_suite/main/apps.hpp` | `App::Attractions` 枚举项、`kFunctions` 菜单项、`needsInternet/speaksToo` 归类的那一项 |
+| `passport_suite/main/ui.cpp` | `ICON_TEMPLE` 字形宏、`appBadge()` 里的天坛 badge、`initAttractions/renderAttractions`、全屏卡与加载遮罩 |
+| `passport_suite/main/card_photo.hpp` | Flash 分区 mmap 的全屏图显示模块（仅此 app 用） |
+| `passport_connectivity/main/live_services.cpp` | 景点 JSON 解析、`action()` 里的确认键分支 |
+| `passport_device/main/native_services.cpp` | `attractions()` 全部网络逻辑与 `kBase` 地址 |
+| `scripts/generate_passport_font.py` | `temple()` 字形绘制与 `U+E012` 码点；改动后需重新生成字体 |
+| 后端仓库 `xiaozhi-aipassport` | 全部服务端代码，**独立部署** |
+
+**天坛 logo** 不是图片，而是字体里的一个 PUA 字形：`scripts/generate_passport_font.py` 用 PIL 绘制祈年殿剪影（宝顶 + 三层攒尖圆顶 + 台基立柱），RLE 压缩进图标字体，`ui.cpp` 用 `ICON_TEMPLE "\xEE\x80\x92"` 引用。要换 logo，改 `temple()` 后重新运行字体脚本即可。
+
+要在自己的 fork 里做「按需装 app」，最轻量的做法是给 `App` 加一组编译期开关（每个 app 一个 `CONFIG_` 宏），在 `kFunctions`、`appBadge()`、`render()` 分发处用宏裁剪；这个 app 因为自带独立后端和显示模块，是最适合作为「可插拔 app」范例的那个。
+
+## 状态
+
+- 固件分支：`feat/attractions`（已上线 GitHub 与自建服务器）
+- 后端：已部署并验证（建卡 → 打卡 → 拉全屏图全链路 200）
+- 编译：ESP-IDF 6.1 设备固件通过；已在真机烧录验证
