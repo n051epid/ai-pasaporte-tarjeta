@@ -39,6 +39,16 @@ if "$FONT_PYTHON" -c "import PIL" 2>/dev/null; then "$FONT_PYTHON" "$ROOT/script
 # SIM_ENGLISH=1: the simulator in English, built apart in build-en (scripts/test_passport_menu_sim.py --english).
 BUILD_DIR=build;BUILD_ARGS=()
 if [[ "${SIM_ENGLISH:-}" == 1 ]]; then BUILD_DIR=build-en;BUILD_ARGS=(-B build-en -DPASSPORT_SIM_ENGLISH=1); fi
+# PASSPORT_APP_SET=all|attractions|no-attractions: compile-time app catalogue.
+# "attractions" keeps 景点卡牌 + 系统设置 (plus the Home/Menu/Voice runtime pages).
+APP_SET="${PASSPORT_APP_SET:-all}"
+case "$APP_SET" in
+  all)           BUILD_ARGS+=(-DPASSPORT_APP_ATTRACTIONS=1 -DPASSPORT_APPS_ONLY_ATTRACTIONS=0);;
+  attractions)   BUILD_ARGS+=(-DPASSPORT_APP_ATTRACTIONS=1 -DPASSPORT_APPS_ONLY_ATTRACTIONS=1);;
+  no-attractions) BUILD_ARGS+=(-DPASSPORT_APP_ATTRACTIONS=0 -DPASSPORT_APPS_ONLY_ATTRACTIONS=0);;
+  *) echo "PASSPORT_APP_SET must be all, attractions or no-attractions" >&2; exit 2;;
+esac
+echo "App set: $APP_SET"
 python "$IDF_PATH/tools/idf.py" ${BUILD_ARGS[@]+"${BUILD_ARGS[@]}"} -DIDF_TARGET=esp32c3 build
 python "$IDF_PATH/tools/idf.py" ${BUILD_ARGS[@]+"${BUILD_ARGS[@]}"} merge-bin -o merged_flash.bin
 # 语音唤醒's model, written by flash_passport_device.py to the free flash after the identity card.

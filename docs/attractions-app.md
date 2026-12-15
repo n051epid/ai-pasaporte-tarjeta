@@ -60,8 +60,20 @@ https://aipassport.soloworks.online/api/badge/attractions
 固件是 ESP-IDF 6.1 + LVGL 9 + C++20（ESP32-C3，8MB Flash，240×320 屏，无 PSRAM）。在仓库根目录：
 
 ```bash
-./scripts/build_passport_suite.sh device     # 编译物理设备固件
+./scripts/build_passport_suite.sh device     # 编译完整版物理设备固件
+PASSPORT_APP_SET=attractions ./scripts/build_passport_suite.sh device   # 只装景点卡牌 + 系统设置
+PASSPORT_APP_SET=no-attractions ./scripts/build_passport_suite.sh device  # 完整版但移除景点卡牌
 ```
+
+`PASSPORT_APP_SET` 是编译期开关，写进 `target_compile_definitions`：
+
+| 值 | 菜单里的 App | 语音「打开景点卡牌」 |
+| --- | --- | --- |
+| `all`（默认） | 全部 51 个 | 可用 |
+| `attractions` | 景点卡牌、系统设置 | 可用 |
+| `no-attractions` | 除景点卡牌外的 50 个 | 不识别，视为未知页面 |
+
+独立模式下首屏只有一页「景点卡牌」，还保留 Home / 菜单 / 语音指令 / 系统设置这些运行时页面。其他 app 的代码仍然编进二进制（这是第一步的目录级选装），后续按 app 逐个给源码加 `#if` 才能真正裁剪 Flash 占用。
 
 用 esptool 只写应用分区即可，**不要覆盖 NVS**（token 和身份都存在那里）：
 
@@ -88,7 +100,9 @@ python -m esptool --chip esp32c3 -p <你的串口> -b 460800 \
 
 **天坛 logo** 不是图片，而是字体里的一个 PUA 字形：`scripts/generate_passport_font.py` 用 PIL 绘制祈年殿剪影（宝顶 + 三层攒尖圆顶 + 台基立柱），RLE 压缩进图标字体，`ui.cpp` 用 `ICON_TEMPLE "\xEE\x80\x92"` 引用。要换 logo，改 `temple()` 后重新运行字体脚本即可。
 
-要在自己的 fork 里做「按需装 app」，最轻量的做法是给 `App` 加一组编译期开关（每个 app 一个 `CONFIG_` 宏），在 `kFunctions`、`appBadge()`、`render()` 分发处用宏裁剪；这个 app 因为自带独立后端和显示模块，是最适合作为「可插拔 app」范例的那个。
+这个 app 已经是「按需装 app」的第一个样板：`apps.hpp` 的 `appEnabled()` 统一收口编译期开关，`kFunctions` 由 `kAllFunctions` 过滤生成；菜单布局、手机配置页目录、语音识别名、跳页校验都走同一个判断。给下一个 app 加开关时，只需照 `PASSPORT_APP_ATTRACTIONS` 增加 `PASSPORT_APP_<NAME>`，并在 `appEnabled()` 与各工程的 `target_compile_definitions` 里登记。
+
+天坛 logo 这次也放大了：字形宽度从 0.8 倍字号改为占满整个 advance，三层檐口和台基同步加宽；菜单里的这个图标改用 24 px 图标字体（其他 app 仍是 20 px），所以在 40 px 图标格里更醒目。
 
 ## 状态
 

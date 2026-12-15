@@ -299,7 +299,7 @@ inline constexpr AppWord kAppWords[]{
     {App::Walkie,"对讲机"},{App::Walkie,"对讲"},
     {App::Health,"健康记录"},{App::Health,"健康"},{App::Health,"喝水"},{App::Health,"体重"},{App::Health,"血糖"},{App::Health,"血压"},{App::Health,"体温"},{App::Health,"经期"},
     {App::Train,"高铁查询"},{App::Train,"高铁"},{App::Train,"火车"},{App::Train,"车次"},{App::Train,"检票口"},{App::Train,"行程"}};
-inline App spokenApp(const char* heard) {
+inline App spokenAppInstalled(const char* heard) {
     std::string s = voice::bare(heard);
     for (auto& c : s) if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
     const auto named = [](const std::string& t, bool alike) {
@@ -339,6 +339,11 @@ inline App spokenApp(const char* heard) {
             if (n == e) return w.app;
         }
     return App::Count;
+}
+// A compile-time uninstalled app is not spoken to: treat its name as an unknown page.
+inline App spokenApp(const char* heard) {
+    const App app=spokenAppInstalled(heard);
+    return appEnabled(app)?app:App::Count;
 }
 // 打开 Mac 程序 (语音指令): the program a sentence asks the computer to open, else "". Every sentence led by
 // 打开/启动 is a command: a badge page's name wins ("打开计算器", "打开胸牌的计算器", "打开电脑状态"); 「Mac 的」 or

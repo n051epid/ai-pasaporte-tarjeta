@@ -20,7 +20,7 @@ AI Passport 胸牌（ESP32-C3、8 MB Flash、无 PSRAM、240×320 屏、三个�
 
 菜单里的每个功能都在拆成可单独理解、按需安装的独立 App。已单独的：
 
-- [景点卡牌（Attractions）](../docs/attractions-app.md) — 附近景点、打卡、全屏纪念卡；logo 为天坛祈年殿。自带独立后端，是最适合作为「可插拔 App」范例的一个。
+- [景点卡牌（Attractions）](../docs/attractions-app.md) — 附近景点、打卡、全屏纪念卡；logo 为天坛祈年殿。已有编译期选装开关：`PASSPORT_APP_SET=attractions` 可编译只含这个 App 的固件；自带独立后端，是「可插拔 App」的第一个样板。
 
 
 ## 0.5.49 更新：English 界面，收音机选台

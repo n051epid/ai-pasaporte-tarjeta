@@ -9,8 +9,7 @@ inline int menuCatalogIndex(App app) {
     return at==kFunctions.end()?-1:static_cast<int>(at-kFunctions.begin());
 }
 inline unsigned menuCategory(App app) {
-    const int index=menuCatalogIndex(app);
-    return index<0?0:menuPageOf(static_cast<unsigned>(index));
+    return appCategory(app);
 }
 // All fields are bytes: a stable, endian-independent NVS/wire record. App IDs, never menu positions.
 struct MenuLayout {
@@ -21,7 +20,7 @@ struct MenuLayout {
     uint8_t version{kVersion},mode{},catalogCount{static_cast<uint8_t>(kFunctions.size())},pageCount{kCategories};
     uint8_t hidden[8]{},categories[kCategories]{0,1,2,3,4,5},order[3][kApps]{},assignment[kApps]{},pages[kPages]{};
     char names[kPages][kName]{};
-    bool shown(App app)const {const auto id=static_cast<unsigned>(app);return id<kApps&&!(hidden[id/8]&(1u<<(id%8)));}
+    bool shown(App app)const {const auto id=static_cast<unsigned>(app);return appEnabled(app)&&id<kApps&&!(hidden[id/8]&(1u<<(id%8)));}
     void show(App app,bool yes){const auto id=static_cast<unsigned>(app);if(id<kApps){if(yes)hidden[id/8]&=~(1u<<(id%8));else hidden[id/8]|=1u<<(id%8);}}
     static bool textValid(const char* text) {
         unsigned chars=0;
@@ -85,6 +84,12 @@ inline MenuLayout defaultMenuLayout(){
         const auto app=kFunctions[i];for(auto& list:layout.order)list[i]=static_cast<uint8_t>(app);layout.assignment[static_cast<unsigned>(app)]=page;
     }
     layout.pageCount=page;
+#if PASSPORT_APPS_ONLY_ATTRACTIONS
+    // Standalone build: one named page, so the badge opens straight into this app.
+    layout.mode=MenuLayout::Custom;layout.pageCount=1;
+    std::strcpy(layout.names[0],"景点卡牌");
+    for(auto app:kFunctions)layout.assignment[static_cast<unsigned>(app)]=0;
+#endif
     return layout;
 }
 struct MenuView {

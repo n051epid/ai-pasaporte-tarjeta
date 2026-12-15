@@ -118,7 +118,7 @@ constexpr uint32_t kAccent = 0x4bffc4, kWarn = 0xffbf77;
 constexpr int kRows = kSettingsRows;  // settings list
 constexpr int kCells = 9;  // menu: a 3 x 3 page of icons
 constexpr unsigned kDrawRows = 20;
-struct Badge { const char* symbol; uint32_t color; uint32_t ink{}; };  // ink: the icon on its tile (0: the page's dark)
+struct Badge { const char* symbol; uint32_t color; uint32_t ink{}; const lv_font_t* font{}; };  // ink: the icon on its tile (0: the page's dark)
 // Pages that draw their own title and body (no hero card, heading or notice line).
 constexpr bool ownPage(App app){return app==App::Book||app==App::Feishu||app==App::Quake||app==App::Quiz||app==App::Hacker||app==App::Wifi||app==App::Sound||app==App::Motion||app==App::Forecast||app==App::Noise||app==App::Alarm||app==App::Stock||app==App::Macro||app==App::Typhoon||app==App::Hot||app==App::Memo||app==App::Dictation||app==App::Wheel||app==App::Score||app==App::Translate||app==App::Guard||app==App::Todo||app==App::Ledger||app==App::Health||app==App::Calc||app==App::Voice||app==App::Walkie||app==App::Train||app==App::FlightRadar||app==App::Attractions;}
 // Once these pages show content, a refresh or the next item loads behind it instead of under the loading screen.
@@ -174,7 +174,7 @@ Badge appBadge(App app){
     case App::Daily: return {"Aa",0x5fd3ff};
     case App::Quake: return {LV_SYMBOL_GPS,0xff8a3d};
     case App::FlightRadar: return {ICON_PLANE,0x5fd3ff};
-    case App::Attractions: return {ICON_TEMPLE,0x34d399};
+    case App::Attractions: return {ICON_TEMPLE,0x34d399,0,&passport_icon_font_24};  // 天坛 logo 用大号图标
     case App::Quiz: return {"?",0xfbbf24};
     case App::Hacker: return {"Y",0xff6600};
     case App::Wifi: return {LV_SYMBOL_WIFI,0x5fd3ff};
@@ -295,6 +295,7 @@ void visible(lv_obj_t* obj, bool show) {
 lv_obj_t* titleMark(lv_obj_t* parent,int x,int y){auto* mark=lv_obj_create(parent);box(mark,x,y,4,14,kAccent,2);return mark;}
 void setBadge(lv_obj_t* badge,lv_obj_t* icon,Badge value,bool inverted){
     setBgColor(badge,lv_color_hex(inverted?kBg:value.color),0);
+    setTextFont(icon,value.font?value.font:&passport_icon_font_20,0);
     setTextColor(icon,lv_color_hex(inverted?(value.ink?value.ink:value.color):value.ink?value.ink:kBg),0);setLabel(icon,value.symbol);
 }
 void initChrome(lv_obj_t* screen){

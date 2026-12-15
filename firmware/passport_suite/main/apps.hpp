@@ -5,19 +5,71 @@ namespace passport {
 enum class App : uint8_t { Home, Chat, Dictation, Codex, Focus, Monitor, Menu=7, RetiredOtp, Radio, Settings, Words, Slides, Alert, Status, Calendar, Countdown, Torch, Qr, News, Sonar, Rate, Stopwatch, History, Daily, Quake, Quiz, Hacker, Wifi, Sound, Motion, Podcast, Forecast, Noise, Alarm, Stock, Typhoon, Hot, Memo, Wheel, Translate, Guard, Todo, Ledger, Calc, Voice, Walkie, Macro, Score, Feishu, Book, Health, Train, BlackDove, FlightRadar, Attractions, Count };
 enum class SettingsPage : uint8_t { List, Wifi, Bluetooth, Brightness, Volume, Idle, Wake, City, Language, Contact };
 inline constexpr uint8_t kSettingsRows = 9;
+
+// Compile-time app selection. Every app gets one PASSPORT_APP_* flag; the standalone
+// switch keeps only the named app (plus Home/Menu/Voice/Settings, which the runtime needs).
+// Both come from CMake -D... and default to the full catalogue for host builds/simulators.
+#ifndef PASSPORT_APP_ATTRACTIONS
+#define PASSPORT_APP_ATTRACTIONS 1
+#endif
+#ifndef PASSPORT_APPS_ONLY_ATTRACTIONS
+#define PASSPORT_APPS_ONLY_ATTRACTIONS 0
+#endif
+constexpr bool coreApp(App app) {
+    return app==App::Home||app==App::Menu||app==App::Voice||app==App::Settings;
+}
+constexpr bool appEnabled(App app) {
+#if PASSPORT_APPS_ONLY_ATTRACTIONS
+    return coreApp(app)||(app==App::Attractions&&PASSPORT_APP_ATTRACTIONS);
+#else
+    return coreApp(app)||app!=App::Attractions||PASSPORT_APP_ATTRACTIONS;
+#endif
+}
+
 // Menu order: themed pages of up to eight (< 9, fitting 3 x 3 grid with breathing room);
-// kMenuPages names them and kMenuStarts holds each page's first entry. The voice pages come first, 系统设置 ends the last page.
-inline constexpr std::array<App,51> kFunctions{
+// kAllFunctions is the canonical order; kFunctions is the installed subset, built at compile time.
+inline constexpr std::array<App,51> kAllFunctions{
     App::Chat,App::BlackDove,App::Memo,App::Dictation, App::Translate,App::Ledger,App::Calc, App::Todo,App::Walkie,
     App::Codex,App::Feishu,App::Monitor, App::Guard,App::Slides,App::Status, App::Focus,App::Alarm,
     App::Calendar,App::Countdown,App::Stopwatch, App::Forecast,App::Typhoon,App::Quake, App::FlightRadar,App::Train,App::History,
     App::Rate,App::Stock,App::Macro, App::News,App::Hot,App::Hacker, App::Quiz,App::Daily,
     App::Book,App::Words,App::Radio, App::Podcast,App::Noise,App::Sound, App::Sonar,App::Score,
     App::Torch,App::Alert,App::Wheel, App::Motion,App::Wifi,App::Qr, App::Health,App::Attractions,App::Settings};
+struct EnabledApps { std::array<App,64> items{}; uint8_t count{}; };
+constexpr EnabledApps collectApps() {
+    EnabledApps out{};
+    for(App app:kAllFunctions) if(appEnabled(app)) out.items[out.count++]=app;
+    return out;
+}
+inline constexpr EnabledApps kEnabledApps=collectApps();
+inline constexpr auto kFunctions=[]{
+    std::array<App,kEnabledApps.count> out{};
+    for(unsigned i=0;i<kEnabledApps.count;++i) out[i]=kEnabledApps.items[i];
+    return out;
+}();
 inline constexpr const char* kMenuPages[]{"小智 · 语音","电脑 · 办公","时间 · 气象","财经 · 资讯","学习 · 影音","工具 · 设置"};
-inline constexpr uint8_t kMenuStarts[]{0,9,17,26,34,42,kFunctions.size()};  // the last marks the end
+// The canonical boundaries in kAllFunctions. Page names stay indexed by the canonical group,
+// so a standalone build can still leave the other five groups empty.
+inline constexpr unsigned kAllMenuStarts[]{0,9,17,26,34,42,51};
+constexpr std::array<unsigned,7> collectMenuStarts() {
+    std::array<unsigned,7> out{};
+    for(unsigned i=0;i<out.size();++i){
+        unsigned count=0;
+        for(unsigned j=0;j<kAllMenuStarts[i];++j) if(appEnabled(kAllFunctions[j])) ++count;
+        out[i]=count;
+    }
+    return out;
+}
+inline constexpr auto kMenuStarts=collectMenuStarts();
 static_assert(std::size(kMenuStarts)==std::size(kMenuPages)+1);
-inline constexpr unsigned menuPageOf(unsigned index){unsigned p=0;while(index>=kMenuStarts[p+1])++p;return p;}
+inline constexpr unsigned menuPageOf(unsigned index){unsigned p=0;while(p+1<kMenuStarts.size()&&index>=kMenuStarts[p+1])++p;return p;}
+// The canonical category of an app (independent of which other apps are installed).
+constexpr unsigned appCategory(App app) {
+    for(unsigned i=0;i+1<std::size(kAllMenuStarts);++i)
+        for(unsigned j=kAllMenuStarts[i];j<kAllMenuStarts[i+1];++j)
+            if(kAllFunctions[j]==app) return i;
+    return 0;
+}
 // 百度热搜: the items kept, and the tag of the pinned one (Baidu's own tags: 1 新, 3 热).
 inline constexpr unsigned kHotRows = 20;
 inline constexpr uint8_t kHotPinned = 255;

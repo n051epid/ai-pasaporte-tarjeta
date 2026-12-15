@@ -14,7 +14,17 @@ target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,-u,media_lib_module_malloc
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra -Werror)
 # The pages' drawing code, like LVGL itself (suite_lvgl), is built for speed.
 set_source_files_properties("${SUITE}/ui.cpp" "${SUITE}/home_ui.cpp" "${SUITE}/status_bar.cpp" PROPERTIES COMPILE_OPTIONS "-O2;-Wno-format-truncation")  # -O2 sees more snprintf cuts; they are meant
-target_compile_definitions(${COMPONENT_LIB} PRIVATE PASSPORT_DEVICE=1)
+# Compile-time app selection: build_passport_suite.sh passes these from -D flags.
+# Default keeps the full catalogue; attractions is the first app installed on its own.
+if(NOT DEFINED PASSPORT_APP_ATTRACTIONS)
+  set(PASSPORT_APP_ATTRACTIONS 1)
+endif()
+if(NOT DEFINED PASSPORT_APPS_ONLY_ATTRACTIONS)
+  set(PASSPORT_APPS_ONLY_ATTRACTIONS 0)
+endif()
+target_compile_definitions(${COMPONENT_LIB} PRIVATE PASSPORT_DEVICE=1
+  PASSPORT_APP_ATTRACTIONS=${PASSPORT_APP_ATTRACTIONS}
+  PASSPORT_APPS_ONLY_ATTRACTIONS=${PASSPORT_APPS_ONLY_ATTRACTIONS})
 target_add_binary_data(${COMPONENT_LIB} "${SUITE}/contact_banner.rgb565" BINARY)
 # The fixed-point echo loop must share one C3 core with Opus in real time.
 set_source_files_properties("${LIVE}/audio_pipe.cpp" PROPERTIES COMPILE_OPTIONS "-O2")

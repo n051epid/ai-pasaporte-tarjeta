@@ -1429,7 +1429,7 @@ bool Runtime::addStatus(const char* heard) {
 }
 Result Runtime::switchTo(App target, bool failAlloc, bool failStart) {
     if (model.todoRinging && target != App::Todo) endTodoRing(TodoRing::Stop);
-    if (target >= App::Count || (static_cast<unsigned>(target)==6||static_cast<unsigned>(target)==8)) return lastResult = Result::Invalid;
+    if (target >= App::Count || !appEnabled(target) || (static_cast<unsigned>(target)==6||static_cast<unsigned>(target)==8)) return lastResult = Result::Invalid;
     if (target == active_ && !quarantined_) return lastResult = Result::Ok;
     ++generation_; // Invalidate every old callback before requesting quiescence.
     card_photo::cancelPending();

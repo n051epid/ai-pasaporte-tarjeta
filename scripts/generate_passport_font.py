@@ -130,9 +130,10 @@ def temple(width, height, scale=8):
     X = lambda v: round(v * W)
     Y = lambda v: round(v * H)
     # 宝顶
-    draw.ellipse((X(.465), Y(.01), X(.535), Y(.09)), fill=255)
+    draw.ellipse((X(.45), Y(.01), X(.55), Y(.09)), fill=255)
     # 三层圆顶: (锥顶 y, 檐口 y, 檐半宽), 自下而上收窄; 檐角两端略上翘。
-    for apex, eave, hw in ((.12, .36, .22), (.33, .55, .33), (.52, .75, .45)):
+    # 檐口比旧版更宽，整个 glyph 撑满菜单格子里的图标位。
+    for apex, eave, hw in ((.12, .36, .28), (.33, .55, .40), (.52, .75, .52)):
         pts = []
         n = 16
         for i in range(n + 1):
@@ -140,16 +141,16 @@ def temple(width, height, scale=8):
             px = .5 - hw + 2 * hw * t
             py = apex + (eave - apex) * (2 * t - 1) ** 2   # 抛物线拱顶
             pts.append((X(px), Y(py)))
-        pts.append((X(.5 + hw), Y(eave - .025)))  # 右檐角上翘
+        pts.append((X(.5 + hw), Y(eave - .03)))  # 右檐角上翘
         pts.append((X(.5), Y(eave)))
-        pts.append((X(.5 - hw), Y(eave - .025)))  # 左檐角上翘
+        pts.append((X(.5 - hw), Y(eave - .03)))  # 左檐角上翘
         draw.polygon(pts, fill=255)
     # 台基立柱(镂空柱缝)与底座
-    draw.rectangle((X(.33), Y(.76), X(.67), Y(.92)), fill=255)
-    gap = max(1, X(.012))
-    for cx in (.40, .50, .60):
+    draw.rectangle((X(.29), Y(.76), X(.71), Y(.92)), fill=255)
+    gap = max(1, X(.014))
+    for cx in (.37, .50, .63):
         draw.line((X(cx), Y(.78), X(cx), Y(.91)), fill=0, width=gap)
-    draw.rectangle((X(.26), Y(.92), X(.74), Y(.97)), fill=255)
+    draw.rectangle((X(.18), Y(.92), X(.82), Y(.98)), fill=255)
     return image.resize((width, height), Image.LANCZOS)
 
 
@@ -177,7 +178,8 @@ def icon_fonts() -> str:
         torch_icon = (torch(round(size * .8), robot[0].height), round(size * .8) + 2, robot[2], robot[3])
         cyclone_icon = (cyclone(robot[0].height), robot[0].height + 2, robot[2], robot[3])
         feishu_icon = (feishu(robot[0].height), robot[0].height + 2, robot[2], robot[3])
-        temple_icon = (temple(round(size * .8), robot[0].height), round(size * .8) + 2, robot[2], robot[3])
+        # 天坛是景点卡牌的 logo，占满图标字体宽度（其他字形沿用原 advance）。
+        temple_icon = (temple(size, robot[0].height), size + 2, robot[2], robot[3])
         bitmaps, descriptors = [], ['{0, 0, 0, 0, 0, 0}']
         for image, advance, x0, y1 in (robot, torch_icon, awesome(0xF6C4), awesome(0xF017), awesome(0xF72E), awesome(0xF201), cyclone_icon, awesome(0xF06D), awesome(0xF130), awesome(0xF555), awesome(0xF1EC), awesome(0xF091), feishu_icon, awesome(0xF21E), awesome(0xF238), facing_left(awesome(0xF4BA)), facing_left(awesome(0xF072)), temple_icon):
             descriptors.append('{%d, %d, %d, %d, %d, %d}' % (len(bitmaps), advance * 16, image.width, image.height, x0, -y1))
