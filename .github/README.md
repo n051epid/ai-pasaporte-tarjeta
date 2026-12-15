@@ -4,6 +4,8 @@ AI Passport 胸牌（ESP32-C3、8 MB Flash、无 PSRAM、240×320 屏、三个�
 
 本仓库从 [KevinCJM/ai-passport-all-in-one](https://github.com/KevinCJM/ai-passport-all-in-one) 0.5.48 起步，但已作为独立项目继续开发，**不再跟踪或同步原仓库**。后续功能、发布与问题修复均以本仓库为准。
 
+新用户请先读 [快速开始与烧录配置](../docs/getting-started.md)：包含编译、App 选装、首次烧录/日常升级、配网、身份与 token、电脑助手，以及首个独立 App「景点」的完整说明。
+
 主页是时钟和天气，默认菜单六页、共 48 项功能（每页 8 个，均少于 9 个，九宫格不溢出）：
 
 | 菜单页 | 功能（每页 7～8 项） |
@@ -21,7 +23,7 @@ AI Passport 胸牌（ESP32-C3、8 MB Flash、无 PSRAM、240×320 屏、三个�
 
 菜单里的每个功能都在拆成可单独理解、按需安装的独立 App。已单独的：
 
-- [景点（Attractions）](../docs/attractions-app.md) — 附近景点、打卡、全屏纪念卡；logo 为天坛祈年殿。已有编译期选装开关：`PASSPORT_APP_SET=attractions` 可编译只含这个 App 的固件；自带独立后端，是「可插拔 App」的第一个样板。
+- [景点（Attractions）](../docs/attractions-app.md) — 附近景点、语音搜索、打卡、我的卡牌与 240×320 全屏纪念卡；logo 为天坛祈年殿。自带独立后端和 MAC + token 鉴权，是「可插拔 App」的第一个完整样板。`PASSPORT_APP_SET=attractions` 可编译只含景点和系统设置的独立固件，并通过精简字体、no-op 音频模块和排除对讲机代码把体积减少约 17%。详见 [新用户使用说明](../docs/getting-started.md#6-新增独立-app景点)。
 
 
 ## 0.5.49 更新：English 界面，收音机选台
