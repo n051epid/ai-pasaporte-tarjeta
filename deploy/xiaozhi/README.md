@@ -4,19 +4,19 @@
 
 ## 功能是什么
 
-胸卡菜单里的 **黑鸽语音**，和 **小智语音** 一样是实时语音对话（按确认说话、打断、音量上下键），协议也兼容 xiaozhi WebSocket。差别在接入与能力：
+AI 身份卡菜单里的 **黑鸽语音**，和 **小智语音** 一样是实时语音对话（按确认说话、打断、音量上下键），协议也兼容 xiaozhi WebSocket。差别在接入与能力：
 
 | | 小智语音 | 黑鸽语音 |
 |--|----------|----------|
 | OTA / 绑定 | 官方 `api.tenclass.net` / xiaozhi.me | 你自己的域名（Kconfig） |
 | 对话后端 | 官方小智云 | 自建 xiaozhi-server + Hermes（或其它 OpenAI 兼容 LLM） |
-| 设备审批 | 无（本栈） | 支持：Hermes 要执行电脑命令时，胸卡显示「要执行：…」，确认允许 / 下键取消 |
+| 设备审批 | 无（本栈） | 支持：Hermes 要执行电脑命令时，AI 身份卡显示「要执行：…」，确认允许 / 下键取消 |
 | 验证码提示 | xiaozhi.me | 自动显示你配置的 OTA 主机名 |
 
 链路概览：
 
 ```text
-胸卡「黑鸽语音」
+AI 身份卡「黑鸽语音」
   → HTTPS OTA（你的域名 /xiaozhi/ota/）拿 WebSocket 地址
   → 自建 xiaozhi-server（本目录 overlay）
   → LLM：Hermes / OpenAI 兼容
@@ -37,7 +37,7 @@
 
 ### 1. 域名与反代
 
-把 HTTPS 域名反代到本机 xiaozhi-server（常见 `8000`）。胸卡固件走：
+把 HTTPS 域名反代到本机 xiaozhi-server（常见 `8000`）。AI 身份卡固件走：
 
 `https://<你的域名>/xiaozhi/ota/`
 
@@ -134,7 +134,7 @@ ASR:
     output_dir: tmp/
 ```
 
-`device_mac` 填胸卡 STA MAC。
+`device_mac` 填 AI 身份卡 STA MAC。
 
 ### 7. 设备上怎么验收
 
@@ -145,7 +145,7 @@ ASR:
 ## Overlay 行为摘要
 
 - `openai.py`：`device_approval`，会话带 `X-Hermes-Device-Approval: 1`
-- `connection.py`：拦截 `DEVICE_APPROVAL`，向胸牌发 `type:approval`
+- `connection.py`：拦截 `DEVICE_APPROVAL`，向 AI 身份卡发 `type:approval`
 - LLM `model_name` / admin `HERMES_MODEL`：示例为 `black-dove`（可改成你的模型名）
 
 ## 不要提交

@@ -70,7 +70,7 @@ python3 tests/test_passport_menu.py         # 菜单 44 项
 bash scripts/build_passport_suite.sh && python3 scripts/test_passport_menu_sim.py   # C3 仿真，CASE_PASS score
 ```
 
-截图在 `releases/menu-customization-test/score_*.png`。实机按键手感需要在胸牌上试。
+截图在 `releases/menu-customization-test/score_*.png`。实机按键手感需要在 AI 身份卡上试。
 
 ## 以后可以加（目前没做）
 

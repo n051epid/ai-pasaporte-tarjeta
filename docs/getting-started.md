@@ -1,14 +1,19 @@
 # AI Passport · SoloWorks 独立分支：新用户使用说明
 
-这份文档面向第一次拿到本仓库的开发者，重点说明**编译、烧录、配置**和第一个独立 App「景点」。本仓库从 `KevinCJM/ai-passport-all-in-one` 0.5.48 起步，但已独立开发，不再跟踪原仓库；后续所有说明以本仓库为准。
+这份文档面向第一次拿到本仓库的开发者，重点说明**编译、烧录、配置**，以及两个重点应用——**黑鸽语音**和**景点**。本仓库从 `KevinCJM/ai-passport-all-in-one` 0.5.48 起步，但已独立开发，不再跟踪原仓库；后续所有说明以本仓库为准。
 
 默认分支是 `local/device-ui`。
 
 ## 1. 这是什么
 
-AI Passport 是一块 ESP32-C3 胸牌：8 MB Flash、无 PSRAM、240×320 屏幕、三个按键。固件由 ESP-IDF 6.1、C++20 和 LVGL 9.5 构建，默认包含语音、办公、时间气象、财经资讯、学习影音、工具设置等页面。
+AI Passport 是一块 ESP32-C3 AI 身份卡：8 MB Flash、无 PSRAM、240×320 屏幕、三个按键。固件由 ESP-IDF 6.1、C++20 和 LVGL 9.5 构建，默认包含语音、办公、时间气象、财经资讯、学习影音、工具设置等页面。
 
-本仓库里的功能正在拆成**可按需安装/裁剪的独立 App**。第一个样板是「景点」，它不只是一个菜单页面：有自己的后端、鉴权、纪念卡生成和全屏展示链路，也可以单独编译成更小的固件。
+本仓库里的功能正在拆成**可按需安装/裁剪的独立 App**，目前重点打磨两个，见[第 6 节](#6-两个重点应用)：
+
+- **黑鸽语音**：把实时语音对话接到你自己的服务器，支持自建后端与「执行电脑命令需确认」的设备审批。
+- **景点**：附近景点打卡、生成并全屏展示一张可收藏的纪念卡，是「可插拔 App」的完整样板，也能单独编译成更小的固件。
+
+两者都不只是菜单页面，而是各有自己的后端、鉴权和完整链路。
 
 仓库主要目录：
 
@@ -164,7 +169,7 @@ cmp passport_device.bin /tmp/passport-verify.bin && echo BYTE_IDENTICAL
 
 ### WiFi
 
-1. 进入胸牌「系统设置 › WiFi 配置 › 添加 WiFi」。
+1. 进入 AI 身份卡「系统设置 › WiFi 配置 › 添加 WiFi」。
 2. 手机连接屏幕显示的热点，名称形如 `AI-Passport-XXXX`。
 3. 浏览器打开 `http://192.168.8.1`。
 4. 选择 2.4 GHz WiFi，输入密码并提交。
@@ -190,13 +195,44 @@ WiFi 设置保存在 NVS，升级应用分区不会丢失。
 
 语音输入、AI 控制器、电脑监控、离座锁屏、飞书提醒、打开电脑程序和 USB 借网需要电脑助手。Mac / Windows 的安装、配对和日常使用见 [README 的电脑助手章节](../.github/README.md#电脑助手mac--windows)。
 
-## 6. 新增独立 App：景点
+## 6. 两个重点应用
 
-「景点」是第一个完整独立 App，取代了早期的「景点卡牌」叫法。语音仍兼容旧名「景点卡牌」「景区卡牌」。
+这是本仓库目前重点打磨的两个独立 App：一个负责「说话」（黑鸽语音），一个负责「打卡留念」（景点）。两者都不是简单菜单页，各自带后端和鉴权；用语音喊应用名即可打开。
 
-详细设计见 [景点 App 文档](attractions-app.md)；这里只列新用户最关心的内容。
+| | 黑鸽语音 | 景点 |
+| --- | --- | --- |
+| 一句话 | 实时语音对话，接你自己的服务器 | 附近景点打卡，生成全屏纪念卡 |
+| 联网 | 自建 OTA + WebSocket + LLM | 自建 FastAPI 后端 + 高德 POI |
+| 身份 | 设备 MAC + OTA 激活 | MAC + token + TOFU |
+| 源码入口 | `App::BlackDove` | `App::Attractions` |
+| 详细文档 | [黑鸽语音：功能与自建](../deploy/xiaozhi/README.md) | [景点 App 文档](attractions-app.md) |
 
-### 6.1 功能
+### 6.1 黑鸽语音
+
+**它是什么。** 黑鸽语音和「小智语音」一样是实时语音对话：按确认说话、说完自动结束或按确认打断、上下键调音量，协议兼容 xiaozhi WebSocket。区别在于接入和后端由你自己掌控：
+
+| | 小智语音 | 黑鸽语音 |
+| --- | --- | --- |
+| OTA / 绑定 | 官方 `api.tenclass.net` / xiaozhi.me | 你自己的域名（编译期配置） |
+| 对话后端 | 官方小智云 | 自建 xiaozhi-server + Hermes（或其它 OpenAI 兼容 LLM） |
+| 设备审批 | 无 | 支持：Hermes 要执行电脑命令时，屏幕显示「要执行：…」，确认允许 / 下键取消 |
+| 验证码提示 | xiaozhi.me | 自动显示你配置的 OTA 主机名 |
+
+链路：AI 身份卡「黑鸽语音」→ HTTPS OTA（你的域名 `/xiaozhi/ota/`）取 WebSocket 地址 → 自建 xiaozhi-server → LLM（Hermes / OpenAI 兼容）→ ASR（默认仍用官方小智云，可换）。
+
+**怎么用。** 在菜单打开「黑鸽语音」即可对讲一轮；未绑定时验证码页会显示你配置的 OTA 域名。设置是**编译期配置**，没有运行时设置页：改 `firmware/passport_device/sdkconfig.defaults` 里的 `CONFIG_PASSPORT_BLACK_DOVE_OTA_URL`，或 `idf.py menuconfig` → **AI Passport Black Dove** → **Black Dove OTA URL**，例如：
+
+```text
+CONFIG_PASSPORT_BLACK_DOVE_OTA_URL="https://passport.example.com/xiaozhi/ota/"
+```
+
+改完重新编译、按第 4 节烧写应用分区即可。ota 入口由 HTTPS 域名反代到本机 xiaozhi-server（常见 8000 端口）；后台部署、overlay 挂载、LLM/ASR 配置与设备审批开关见 [黑鸽语音：功能与自建](../deploy/xiaozhi/README.md)。相关固件常量是 `CONFIG_PASSPORT_BLACK_DOVE_OTA_URL`（`firmware/passport_device`）。
+
+### 6.2 景点
+
+「景点」是第一个完整独立 App，取代了早期的「景点卡牌」叫法。语音仍兼容旧名「景点卡牌」「景区卡牌」。详细设计见 [景点 App 文档](attractions-app.md)；这里只列新用户最关心的内容。
+
+#### 功能
 
 1. **附近景点**：按定位拉取周边景区；也可以长按上键用语音搜索景区名。
 2. **打卡生成**：在「附近景点」选中景区按确认，后端建卡、打卡，并生成 900×1200 纪念卡 PNG。
@@ -214,7 +250,7 @@ WiFi 设置保存在 NVS，升级应用分区不会丢失。
 | 语音说景区名 | 搜索景区 |
 | 全屏卡任意键 | 关闭卡片 |
 
-### 6.2 后端
+#### 后端
 
 「景点」不是纯本地 App，需要自建后端。默认入口：
 
@@ -239,7 +275,7 @@ https://aipassport.soloworks.online/api/badge/attractions
 
 没有后端时页面会提示「景点服务不可用」。
 
-### 6.3 Logo 和纪念卡
+#### Logo 和纪念卡
 
 Logo 是天坛祈年殿剪影，不是图片：字体生成器用 PIL 画宝顶、三层攒尖圆顶和台基，RLE 压缩进图标字体，代码通过 `ICON_TEMPLE` 引用 `U+E012`。菜单里使用 24 px 图标字体，其他 App 仍是 20 px。
 
@@ -247,8 +283,9 @@ Logo 是天坛祈年殿剪影，不是图片：字体生成器用 PIL 画宝顶�
 
 ## 7. 本次优化点（可作为推送说明）
 
+- 设备称呼统一为「AI 身份卡」：全部文档由「胸牌 / 胸卡」改为「AI 身份卡」。
 - 仓库切换为独立项目：移除原上游 `origin`，README 和仓库描述改为 SoloWorks 独立分支；原仓库 Release 只作为历史基线。
-- 新增独立 App「景点」：附近景点、语音搜索、打卡、我的卡牌、全屏纪念卡与明确的加载反馈。
+- 明确两个重点应用——黑鸽语音（自建实时语音、设备审批）与景点（附近景点、语音搜索、打卡、我的卡牌、全屏纪念卡与明确的加载反馈）。
 - 身份统一为 MAC，后端唯一 ID 与展示格式分离；token + TOFU 防止他人冒充。
 - 支持编译期 App 选装：`PASSPORT_APP_SET=all|attractions|no-attractions`，菜单、手机配置页目录、语音入口和跳页校验统一收口。
 - 独立模式实现源码级裁剪：精简字体、no-op AudioPipe、排除对讲机 Opus 代码；固件减少约 661 KB（17%）。
