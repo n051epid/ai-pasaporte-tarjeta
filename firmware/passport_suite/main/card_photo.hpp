@@ -139,22 +139,36 @@ inline void cancelPending() {
 inline bool showing() { return state.load() == static_cast<uint8_t>(State::Showing); }
 inline bool writing() { return busy.load(); }
 
+// 映射状态必须是函数内 static（首次调用才初始化），绝不能是文件作用域全局对象：
+// region() 内部会调用 esp_partition_register_external，而 C++ 全局构造发生在 app_main 之前，
+// 分区子系统此时尚未就绪，在那里注册分区会把 app 卡死在启动阶段（表现为主页/应用列表全无）。
+// 用一个函数内静态的聚合体承载全部映射状态，既延迟初始化又让 release()/image() 共享同一份。
 #ifdef PASSPORT_DEVICE
-static const esp_partition_t* cardMappedPart = region();
-static const uint8_t* cardMapped = nullptr;
-static esp_partition_mmap_handle_t cardMapping{};
-static bool cardMappedOk = false;
-static uint32_t cardLoadedRevision = UINT32_MAX;
-static lv_image_dsc_t cardDsc{};
+struct MappingState {
+    const esp_partition_t* part;
+    const uint8_t* mapped{nullptr};
+    esp_partition_mmap_handle_t mapping{};
+    bool mappedOk{false};
+    uint32_t loadedRevision{UINT32_MAX};
+    lv_image_dsc_t dsc{};
+    // region() 放到构造函数里，随 mapping() 首次调用才执行；app_main 之前绝不触碰分区 API。
+    MappingState() : part(region()), mapped(nullptr), mapping{}, mappedOk(false),
+                     loadedRevision(UINT32_MAX), dsc{} {}
+};
+inline MappingState& mapping() {
+    static MappingState s;   // 首次调用（UI 首次取图/按键）时才构造，此时系统已完全启动
+    return s;
+}
 #endif
 
 // 退出/取消时解除 mmap，并把描述符清空，避免 LVGL 继续持有旧像素地址。
 inline void release() {
 #ifdef PASSPORT_DEVICE
-    if (cardMappedOk) { esp_partition_munmap(cardMapping); cardMappedOk = false; }
-    cardMapped = nullptr;
-    cardDsc = lv_image_dsc_t{};
-    cardLoadedRevision = UINT32_MAX;
+    auto& s = mapping();
+    if (s.mappedOk) { esp_partition_munmap(s.mapping); s.mappedOk = false; }
+    s.mapped = nullptr;
+    s.dsc = lv_image_dsc_t{};
+    s.loadedRevision = UINT32_MAX;
 #endif
 }
 
@@ -162,26 +176,27 @@ inline void release() {
 // 写入期间或尚无有效数据时返回 nullptr。
 inline const lv_image_dsc_t* image() {
 #ifdef PASSPORT_DEVICE
+    auto& s = mapping();
     const auto current = revision.load();
-    if (current != cardLoadedRevision || !cardMappedOk) {
-        if (cardMappedOk) { esp_partition_munmap(cardMapping); cardMappedOk = false; cardMapped = nullptr; }
-        cardLoadedRevision = current;
-        if (!busy.load() && cardMappedPart &&
-            esp_partition_mmap(cardMappedPart, 0, kImageBytes, ESP_PARTITION_MMAP_DATA,
-                               reinterpret_cast<const void**>(&cardMapped), &cardMapping) == ESP_OK) {
-            cardMappedOk = true;
-            cardDsc.header.magic = LV_IMAGE_HEADER_MAGIC;
-            cardDsc.header.cf = LV_COLOR_FORMAT_RGB565;
-            cardDsc.header.flags = 0;
-            cardDsc.header.w = kW;
-            cardDsc.header.h = kH;
-            cardDsc.header.stride = kW * 2;
-            cardDsc.header.reserved_2 = 0;
-            cardDsc.data = cardMapped;
-            cardDsc.data_size = kImageBytes;
+    if (current != s.loadedRevision || !s.mappedOk) {
+        if (s.mappedOk) { esp_partition_munmap(s.mapping); s.mappedOk = false; s.mapped = nullptr; }
+        s.loadedRevision = current;
+        if (!busy.load() && s.part &&
+            esp_partition_mmap(s.part, 0, kImageBytes, ESP_PARTITION_MMAP_DATA,
+                               reinterpret_cast<const void**>(&s.mapped), &s.mapping) == ESP_OK) {
+            s.mappedOk = true;
+            s.dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
+            s.dsc.header.cf = LV_COLOR_FORMAT_RGB565;
+            s.dsc.header.flags = 0;
+            s.dsc.header.w = kW;
+            s.dsc.header.h = kH;
+            s.dsc.header.stride = kW * 2;
+            s.dsc.header.reserved_2 = 0;
+            s.dsc.data = s.mapped;
+            s.dsc.data_size = kImageBytes;
         }
     }
-    return cardMappedOk ? &cardDsc : nullptr;
+    return s.mappedOk ? &s.dsc : nullptr;
 #else
     return nullptr;
 #endif
