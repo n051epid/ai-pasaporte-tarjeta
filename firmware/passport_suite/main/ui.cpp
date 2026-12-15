@@ -1238,8 +1238,10 @@ lv_obj_t *atrRows[7];
 void initAttractions(lv_obj_t* screen){
     // 内容区 35..292；底部 292..320 是全局 footer，按键提示由它绘制，不要在这里重复。
     atrRoot=lv_obj_create(screen);box(atrRoot,0,35,240,257,kBg);
-    atrMeta=label(atrRoot,10,6,220,LV_FONT_DEFAULT,kMuted);
-    atrHead=label(atrRoot,10,30,220,LV_FONT_DEFAULT,kText);
+    atrMeta=label(atrRoot,10,5,220,LV_FONT_DEFAULT,kMuted);
+    lv_obj_set_height(atrMeta,20);
+    atrHead=label(atrRoot,10,28,220,LV_FONT_DEFAULT,kText);
+    lv_obj_set_height(atrHead,20);
     // card(parent,y,h): y=54, 高 72 (54..126)，排在 meta/head 之下，不遮挡。
     auto* panel=card(atrRoot,54,72);
     atrDetail=label(panel,6,4,204,LV_FONT_DEFAULT,kText);
@@ -1257,7 +1259,11 @@ void renderAttractions(const Model& m){
     if(m.livePhase==LivePhase::Error&&!cards&&!v.poi_count&&!v.card_count){
         setLabel(atrMeta,"连接失败");setLabel(atrHead,m.liveState);
     }else{
-        snprintf(text,sizeof(text),"%s · 会员 %s",cards?"我的卡牌":"附近景点",*v.member_no?v.member_no:"—");
+        // 只显示会员号后 4 位：窄屏里完整 12 位会把标题挤成两行、压住下一行。
+        const char* no=*v.member_no?v.member_no:"";
+        const size_t len=strlen(no);
+        const char* tail=len>4?no+len-4:no;
+        snprintf(text,sizeof(text),"%s · 会员 %s",cards?"我的卡牌":"附近景点",*tail?tail:"—");
         setLabel(atrMeta,text);
     }
     if(cards){
