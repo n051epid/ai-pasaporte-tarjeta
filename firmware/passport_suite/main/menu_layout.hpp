@@ -87,7 +87,7 @@ inline MenuLayout defaultMenuLayout(){
 #if PASSPORT_APPS_ONLY_ATTRACTIONS
     // Standalone build: one named page, so the badge opens straight into this app.
     layout.mode=MenuLayout::Custom;layout.pageCount=1;
-    std::strcpy(layout.names[0],"景点卡牌");
+    std::strcpy(layout.names[0],"景点");
     for(auto app:kFunctions)layout.assignment[static_cast<unsigned>(app)]=0;
 #endif
     return layout;

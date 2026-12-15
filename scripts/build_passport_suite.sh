@@ -37,10 +37,11 @@ FONT_PYTHON="$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/pyth
 # The generated fonts are committed: without Pillow the build uses them as they are.
 if "$FONT_PYTHON" -c "import PIL" 2>/dev/null; then "$FONT_PYTHON" "$ROOT/scripts/generate_passport_font.py"; else echo "Pillow missing: using the committed fonts"; fi
 # SIM_ENGLISH=1: the simulator in English, built apart in build-en (scripts/test_passport_menu_sim.py --english).
-BUILD_DIR=build;BUILD_ARGS=()
+BUILD_DIR="${PASSPORT_BUILD_DIR:-build}";BUILD_ARGS=(-B "$BUILD_DIR")
 if [[ "${SIM_ENGLISH:-}" == 1 ]]; then BUILD_DIR=build-en;BUILD_ARGS=(-B build-en -DPASSPORT_SIM_ENGLISH=1); fi
 # PASSPORT_APP_SET=all|attractions|no-attractions: compile-time app catalogue.
-# "attractions" keeps 景点卡牌 + 系统设置 (plus the Home/Menu/Voice runtime pages).
+# "attractions" keeps 景点 + 系统设置 (plus the Home/Menu/Voice runtime pages), and
+# switches to source-level trims: a smaller font plus no-op audio/walkie modules.
 APP_SET="${PASSPORT_APP_SET:-all}"
 case "$APP_SET" in
   all)           BUILD_ARGS+=(-DPASSPORT_APP_ATTRACTIONS=1 -DPASSPORT_APPS_ONLY_ATTRACTIONS=0);;
@@ -50,9 +51,10 @@ case "$APP_SET" in
 esac
 echo "App set: $APP_SET"
 python "$IDF_PATH/tools/idf.py" ${BUILD_ARGS[@]+"${BUILD_ARGS[@]}"} -DIDF_TARGET=esp32c3 build
+# merge-bin runs inside the build directory, so this lands in $BUILD_DIR/merged_flash.bin.
 python "$IDF_PATH/tools/idf.py" ${BUILD_ARGS[@]+"${BUILD_ARGS[@]}"} merge-bin -o merged_flash.bin
 # 语音唤醒's model, written by flash_passport_device.py to the free flash after the identity card.
-if [[ -d components/espressif__esp-sr ]]; then python -I components/espressif__esp-sr/model/pack_model.py -m components/espressif__esp-sr/model/wakenet_model -o "$PWD/build/srmodels.bin" >/dev/null; fi
+if [[ -d components/espressif__esp-sr ]]; then python -I components/espressif__esp-sr/model/pack_model.py -m components/espressif__esp-sr/model/wakenet_model -o "$PWD/$BUILD_DIR/srmodels.bin" >/dev/null; fi
 BUILD_DIR="$BUILD_DIR" python - <<'PY'
 import json, os
 from pathlib import Path

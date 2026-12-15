@@ -1,11 +1,11 @@
-# 景点卡牌（Attractions）— AI Passport 独立 App
+# 景点（Attractions）— AI Passport 独立 App
 
 > 一个可直接装进 AI Passport 胸牌的功能页：查找附近景点、打卡、生成并全屏展示一张专属纪念卡。
 > Logo 为**天坛祈年殿**剪影（自定义字形 `U+E012`，见文末「可移植性」）。
 
 ## 它做什么
 
-景点卡牌把一个真实世界的位置变成一张可收藏的数字纪念卡：
+景点把一个真实世界的位置变成一张可收藏的数字纪念卡：
 
 1. **附近景点**：按胸牌当前定位（或手机配置页写入的坐标）拉取周边景区列表，也可长按上键用语音说景区名搜索。
 2. **打卡生成**：选中景点按确认 → 后台建卡 + 打卡 → 生成一张 900×1200 的纪念卡 PNG（景区照片、名称、地址、打卡时间、收藏序号、坐标、条码）。
@@ -61,19 +61,21 @@ https://aipassport.soloworks.online/api/badge/attractions
 
 ```bash
 ./scripts/build_passport_suite.sh device     # 编译完整版物理设备固件
-PASSPORT_APP_SET=attractions ./scripts/build_passport_suite.sh device   # 只装景点卡牌 + 系统设置
-PASSPORT_APP_SET=no-attractions ./scripts/build_passport_suite.sh device  # 完整版但移除景点卡牌
+PASSPORT_BUILD_DIR=build-attractions PASSPORT_APP_SET=attractions ./scripts/build_passport_suite.sh device  # 独立精简固件
+PASSPORT_APP_SET=no-attractions ./scripts/build_passport_suite.sh device  # 完整版但移除景点
 ```
+
+`PASSPORT_BUILD_DIR` 可选，用来把不同 App 组合的产物分开；默认仍是 `build/`。
 
 `PASSPORT_APP_SET` 是编译期开关，写进 `target_compile_definitions`：
 
-| 值 | 菜单里的 App | 语音「打开景点卡牌」 |
+| 值 | 菜单里的 App | 语音「打开景点」 |
 | --- | --- | --- |
 | `all`（默认） | 全部 51 个 | 可用 |
-| `attractions` | 景点卡牌、系统设置 | 可用 |
-| `no-attractions` | 除景点卡牌外的 50 个 | 不识别，视为未知页面 |
+| `attractions` | 景点、系统设置 | 可用 |
+| `no-attractions` | 除景点外的 50 个 | 不识别，视为未知页面 |
 
-独立模式下首屏只有一页「景点卡牌」，还保留 Home / 菜单 / 语音指令 / 系统设置这些运行时页面。其他 app 的代码仍然编进二进制（这是第一步的目录级选装），后续按 app 逐个给源码加 `#if` 才能真正裁剪 Flash 占用。
+独立模式下首屏只有一页「景点」，还保留 Home / 菜单 / 语音指令 / 系统设置这些运行时页面。除了目录裁剪，这个模式还做了源码级裁剪：换成 GB2312 一级字库的精简字体；`AudioPipe` 换成 no-op 实现；对讲机的 Opus 收发代码用 `#if` 排除，只留下状态接口。完整版约 3.84 MB，独立精简版约 3.18 MB（少约 646 KB，17%），应用分区剩余空间从 9% 提升到 24%。其他 app 的渲染函数仍编进二进制；逐个 app 加 `#if` 是下一步。
 
 用 esptool 只写应用分区即可，**不要覆盖 NVS**（token 和身份都存在那里）：
 

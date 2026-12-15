@@ -243,6 +243,67 @@ def lvgl_fonts() -> None:
         print('LVGL_FONT', size, len(plain), '->', len(packed))
 
 
+def standalone_font() -> None:
+    """Smaller UI font for PASSPORT_APP_SET=attractions: GB2312 level 1 + UI literals.
+
+    Level 1 covers the common Chinese used by nearby POI/city names. Level 2 and the
+    IPA symbols needed only by 背单词 are dropped; the standalone build has neither app.
+    """
+    names = ('apps.hpp', 'key_hints.hpp', 'menu_layout.hpp', 'ui.cpp', 'home_ui.cpp',
+             'status_bar.cpp', 'settings.cpp', 'suite.cpp', 'suite.hpp', 'voice_add.hpp')
+    text = ''.join((PROJECT / 'main' / n).read_text(encoding='utf-8') for n in names
+                   if (PROJECT / 'main' / n).exists())
+    codes = set(range(32, 127)) | {ord(c) for c in text if 127 < ord(c) < 65536}
+    for lead in range(0xb0, 0xd8):
+        for trail in range(0xa1, 0xff):
+            try: codes.update(map(ord, bytes((lead, trail)).decode('gb2312')))
+            except UnicodeDecodeError: pass
+    codes = sorted(codes)
+    bitmaps, descriptors = glyphs(codes, 16)
+    content = '''// Generated from Adobe Source Han Sans SC, SIL OFL 1.1 (ui-font-OFL.txt); subset for the standalone 景点 build.
+// Do not edit. Regenerate with scripts/generate_passport_font.py.
+#include "lvgl.h"
+namespace {
+static const uint8_t bitmap[] = {BITMAP};
+static const lv_font_fmt_txt_glyph_dsc_t glyphs[] = {GLYPHS};
+static const uint16_t unicode[] = {UNICODE};
+static const lv_font_fmt_txt_cmap_t cmaps[] = {{
+    .range_start = 32, .range_length = RANGE, .glyph_id_start = 1,
+    .unicode_list = unicode, .glyph_id_ofs_list = nullptr, .list_length = COUNT,
+    .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY
+}};
+static const lv_font_fmt_txt_dsc_t description = {
+    .glyph_bitmap = bitmap, .glyph_dsc = glyphs, .cmaps = cmaps,
+    .kern_dsc = nullptr, .kern_scale = 0, .cmap_num = 1, .bpp = 4,
+    .kern_classes = 0, .bitmap_format = 1, .stride = 0
+};
+}
+const lv_font_t passport_ui_font = []() constexpr {
+    lv_font_t f{};
+    f.get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt;
+    f.get_glyph_bitmap = lv_font_get_bitmap_fmt_txt;
+    f.line_height = 20; f.base_line = 4;
+    f.underline_position = -2; f.underline_thickness = 1;
+    f.dsc = &description;
+    return f;
+}();
+bool passport_ui_font_covers_all() {
+    for (auto offset : unicode) {
+        lv_font_glyph_dsc_t glyph{};
+        if (!lv_font_get_glyph_dsc(&passport_ui_font, &glyph, offset + 32, 0) || glyph.is_placeholder) return false;
+    }
+    return true;
+}
+'''.replace('BITMAP', ','.join(map(str, bitmaps))).replace('GLYPHS', ',\n'.join(descriptors))
+    content = content.replace('UNICODE', ','.join(str(c - 32) for c in codes))
+    content = content.replace('RANGE', str(codes[-1] - 31)).replace('COUNT', str(len(codes)))
+    write_if_changed(PROJECT / 'main/ui_font_attractions.cpp', content)
+    manifest = {'name': 'Passport UI Font (standalone 景点)', 'source_sha256': hashlib.sha256(SOURCE.read_bytes()).hexdigest(),
+                'license': 'SIL OFL 1.1', 'size_px': 16, 'bpp': 4, 'glyphs': len(codes), 'bitmap_bytes': len(bitmaps)}
+    write_if_changed(PROJECT / 'main/ui-font-attractions-manifest.json', json.dumps(manifest, indent=2) + '\n')
+    print('UI_FONT_STANDALONE', json.dumps(manifest))
+
+
 def main() -> None:
     text = ''.join(p.read_text() for p in (PROJECT / 'main').glob('*')
                    if p.suffix in ('.cpp', '.hpp', '.inc') and p.name not in ('ui_font.cpp', 'status_font.cpp'))
@@ -303,6 +364,7 @@ bool passport_ui_font_covers_all() {
     print('UI_FONT_SUBSET', json.dumps(manifest))
     status_font((PROJECT / 'main/apps.hpp').read_text())
     lvgl_fonts()
+    standalone_font()
 
 
 if __name__ == '__main__':

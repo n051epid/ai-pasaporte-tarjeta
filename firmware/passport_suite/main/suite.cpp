@@ -75,7 +75,7 @@ constexpr Profile kProfiles[] = {
     {"train", "高铁查询", 0, false, false, "高铁"},
     {"black-dove", "黑鸽语音", 88 * 1024, true, false},
     {"flight-radar", "飞行雷达", 0, false, false, "飞行雷达"},
-    {"attractions", "景点卡牌", 0, false, false, "景点卡牌"},
+    {"attractions", "景点", 0, false, false, "景点"},
 };
 static_assert(std::size(kProfiles) == static_cast<unsigned>(App::Count));
 }

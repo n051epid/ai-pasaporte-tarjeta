@@ -395,6 +395,7 @@ void wakeRun(void*) {
     wakeState = 0; wakeRunning = false;
 }
 
+#if !PASSPORT_APPS_ONLY_ATTRACTIONS
 // ---- 对讲机 ----
 // Push to talk over UDP broadcast on the WiFi subnet: each packet is one 60 ms Opus frame (16 kHz mono, 16 kbps CBR, so
 // 120 bytes) after a 28-byte header; a talk ends with three copies of an end packet. scripts/walkie_mac.py speaks it too.
@@ -559,6 +560,8 @@ void walkieRun(void*) {
     if (ready) board::audioClose();
     walkieRunning = false;
 }
+
+#endif  // !PASSPORT_APPS_ONLY_ATTRACTIONS
 
 // ---- 移动监控 ----
 // CSI is the channel's amplitude and phase on each OFDM subcarrier of a received frame. A body moving in the room
@@ -808,6 +811,7 @@ bool wakeTick(Runtime& runtime, bool listen) {
     if (xTaskCreate(taskMain<wakeRun>, "wake", 4096, nullptr, 2, nullptr) != pdPASS) { wakeRunning = false; wakeState = 2; wakeError = 2; retryAt = esp_timer_get_time() + 10000000; }
     return false;
 }
+#if !PASSPORT_APPS_ONLY_ATTRACTIONS
 bool walkieTick(Runtime& runtime, esp_netif_t* station, bool connected, bool codecFree) {
     if (!walkieLock) {
         walkieLock = xSemaphoreCreateMutexStatic(&walkieLockStorage);
@@ -858,6 +862,10 @@ void walkieStatus(char* output, size_t size) {
     snprintf(output, size, "[%u,%u,%u,%u,%u,%u,%u,%d]", unsigned(walkieRxRunning.load()), walkieIn.load(), walkiePlayed.load(), walkieSent.load(),
              walkieErrors.load(), walkieStack.load(), walkieHeap.load(), walkieLastError.load());
 }
+#else  // PASSPORT_APPS_ONLY_ATTRACTIONS
+bool walkieTick(Runtime&, esp_netif_t*, bool, bool) { return false; }
+void walkieStatus(char* output, size_t size) { if (size) output[0] = 0; }
+#endif
 bool wakeHolding() { return wakeRunning; }
 void wakeStatus(char* output, size_t size) {
     // ..., then mic frames seen and the room level (frames fed to the model = chunks [5] * chunk [4] / 960).

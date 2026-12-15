@@ -281,7 +281,7 @@ inline constexpr AppWord kAppWords[]{
     {App::Countdown,"倒数日"},{App::Countdown,"倒数"},{App::History,"历史今日"},{App::History,"历史上的今天"},
     {App::Forecast,"天气预报"},{App::Forecast,"天气"},{App::Typhoon,"台风路径"},{App::Typhoon,"台风"},
     {App::Quake,"地震速报"},{App::Quake,"地震"},{App::FlightRadar,"飞行雷达"},{App::FlightRadar,"航班雷达"},{App::FlightRadar,"雷达"},
-    {App::Attractions,"景点卡牌"},{App::Attractions,"景点"},{App::Attractions,"景区卡牌"},
+    {App::Attractions,"景点"},{App::Attractions,"景点卡牌"},{App::Attractions,"景区卡牌"},
     {App::News,"财经新闻"},{App::News,"新闻"},
     {App::Stock,"自选股"},{App::Stock,"股票"},{App::Stock,"自选"},{App::Stock,"股市"},{App::Rate,"汇率"},
     {App::Macro,"宏观雷达"},{App::Macro,"宏观"},{App::Score,"记分牌"},{App::Score,"计分板"},{App::Score,"记分"},{App::Score,"计分"},{App::Score,"比分"},{App::Book,"电子书"},{App::Book,"看书"},{App::Book,"读书"},{App::Feishu,"飞书提醒"},{App::Feishu,"飞书消息"},{App::Feishu,"飞书"},
