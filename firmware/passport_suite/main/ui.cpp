@@ -1233,21 +1233,22 @@ void renderFlightRadar(const Model& m){
     lv_obj_invalidate(flightView);
 }
 // 景点卡牌: a tab (附近景点 / 我的卡牌) and a compact selectable list.
-lv_obj_t *atrRoot,*atrMeta,*atrHead,*atrDetail,*atrHint;
+lv_obj_t *atrRoot,*atrMeta,*atrHead,*atrDetail;
 lv_obj_t *atrRows[7];
 void initAttractions(lv_obj_t* screen){
+    // 内容区 35..292；底部 292..320 是全局 footer，按键提示由它绘制，不要在这里重复。
     atrRoot=lv_obj_create(screen);box(atrRoot,0,35,240,257,kBg);
-    atrMeta=label(atrRoot,10,3,220,LV_FONT_DEFAULT,kMuted);
-    atrHead=label(atrRoot,10,26,220,LV_FONT_DEFAULT,kText);
-    auto* panel=card(atrRoot,10,52);
+    atrMeta=label(atrRoot,10,6,220,LV_FONT_DEFAULT,kMuted);
+    atrHead=label(atrRoot,10,30,220,LV_FONT_DEFAULT,kText);
+    // card(parent,y,h): y=54, 高 72 (54..126)，排在 meta/head 之下，不遮挡。
+    auto* panel=card(atrRoot,54,72);
     atrDetail=label(panel,6,4,204,LV_FONT_DEFAULT,kText);
-    lv_obj_set_height(atrDetail,72);lv_label_set_long_mode(atrDetail,LV_LABEL_LONG_WRAP);
-    lv_obj_set_style_text_line_space(atrDetail,2,0);
+    lv_obj_set_height(atrDetail,64);lv_label_set_long_mode(atrDetail,LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_line_space(atrDetail,1,0);
     for(unsigned i=0;i<7;++i){
-        atrRows[i]=textRow(atrRoot,10,132+i*17,220,kMuted);
+        atrRows[i]=textRow(atrRoot,10,134+i*17,220,kMuted);
         lv_obj_set_height(atrRows[i],17);
     }
-    atrHint=label(atrRoot,10,254,220,LV_FONT_DEFAULT,kMuted);
 }
 void renderAttractions(const Model& m){
     const auto& v=m.page.attractions;
@@ -1274,7 +1275,6 @@ void renderAttractions(const Model& m){
                 setLabel(atrRows[i],text);lv_obj_set_style_text_color(atrRows[i],lv_color_hex(row==v.card_index?0x5fd3ff:0x9aa4b2),0);
             }else setLabel(atrRows[i],"");
         }
-        setLabel(atrHint,"上下选择 · 确认打卡 · 长按上附近/下卡牌");
     }else{
         snprintf(text,sizeof(text),"%u 个景点",v.poi_count);setLabel(atrHead,text);
         if(v.poi_count){
@@ -1288,7 +1288,6 @@ void renderAttractions(const Model& m){
                 setLabel(atrRows[i],text);lv_obj_set_style_text_color(atrRows[i],lv_color_hex(i==v.poi_index?0x5fd3ff:0x9aa4b2),0);
             }else setLabel(atrRows[i],"");
         }
-        setLabel(atrHint,"上下选择 · 确认生成卡牌 · 长按上附近/下卡牌");
     }
 }
 // 地震速报: the chosen quake large (magnitude coloured by strength), the next few listed under it.
