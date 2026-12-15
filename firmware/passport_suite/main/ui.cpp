@@ -3456,6 +3456,12 @@ void uiInit() {
     for(unsigned i=0;i<kRows;++i)rows[i]=rowLabels[i]=rowBadges[i]=rowIcons[i]=rowValues[i]=nullptr;
     for(auto& line:lines)line=nullptr;
     headingMark=hero=heroBadge=heroIcon=heroTrack=heroFill=heroBanner=detail=nullptr;
+    // 全屏遮罩挂在 lv_layer_top() 上，releasePage() 的 lv_deinit 会连同 top layer 一起销毁。
+    // 它们是懒加载全局对象（ensure* 里 if(root)return），这里必须一并清空，
+    // 否则切页重建后仍指向已释放对象，renderCardPhoto/renderAtrLoading 刷新时
+    // lv_obj_get_display() 返回 NULL，触发 LV_ASSERT_NULL(disp) 崩溃重启。
+    cardPhotoRoot=cardPhotoImg=cardPhotoHint=nullptr;
+    atrLoadingRoot=atrLoadingSpinner=atrLoadingText=nullptr;
     const bool compact=voiceChat(guiApp);
     display = lv_display_create(240, 320);
     configASSERT(display);
