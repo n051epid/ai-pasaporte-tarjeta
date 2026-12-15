@@ -768,6 +768,8 @@ void renderMenu(const Runtime& runtime){
         const unsigned index=start+i;const bool shown=index<view.starts[page+1]&&(!list||i<MenuLayout::kListRows);
         visible(cells[i],shown);if(!shown)continue;
         const auto app=kFunctions[view.items[index]];const bool on=index==selected;auto badge=appBadge(app);
+        // The compact list uses 23 px badges; the oversized 24 px temple glyph would be clipped there.
+        if(list&&app==App::Attractions)badge.font=nullptr;
         // The calendar icon shows today's date.
         char day[4];const time_t now=time(nullptr);tm t{};localtime_r(&now,&t);
         if(app==App::Calendar&&runtime.model.clockValid){snprintf(day,sizeof(day),"%d",t.tm_mday);badge.symbol=day;}

@@ -178,8 +178,10 @@ def icon_fonts() -> str:
         torch_icon = (torch(round(size * .8), robot[0].height), round(size * .8) + 2, robot[2], robot[3])
         cyclone_icon = (cyclone(robot[0].height), robot[0].height + 2, robot[2], robot[3])
         feishu_icon = (feishu(robot[0].height), robot[0].height + 2, robot[2], robot[3])
-        # 天坛是景点卡牌的 logo，占满图标字体宽度（其他字形沿用原 advance）。
-        temple_icon = (temple(size, robot[0].height), size + 2, robot[2], robot[3])
+        # 天坛 logo: use the exact nominal advance so the image centres in the 40/23 px badge,
+        # and align the 24 px glyph with the 24 px font's taller baseline (otherwise it sits low).
+        temple_y1 = robot[3] + (3 if size == 24 else 0)
+        temple_icon = (temple(size, robot[0].height), size, robot[2], temple_y1)
         bitmaps, descriptors = [], ['{0, 0, 0, 0, 0, 0}']
         for image, advance, x0, y1 in (robot, torch_icon, awesome(0xF6C4), awesome(0xF017), awesome(0xF72E), awesome(0xF201), cyclone_icon, awesome(0xF06D), awesome(0xF130), awesome(0xF555), awesome(0xF1EC), awesome(0xF091), feishu_icon, awesome(0xF21E), awesome(0xF238), facing_left(awesome(0xF4BA)), facing_left(awesome(0xF072)), temple_icon):
             descriptors.append('{%d, %d, %d, %d, %d, %d}' % (len(bitmaps), advance * 16, image.width, image.height, x0, -y1))
