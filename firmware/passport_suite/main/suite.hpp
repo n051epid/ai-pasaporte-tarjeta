@@ -264,6 +264,9 @@ struct Model {
     uint64_t listenAt{},dictationAt{};
     // The last Confirm stopped a ring or a snooze, so it does not also start listening (LiveServices reads it).
     bool confirmTaken{};
+    // 纪念卡全屏显示时任意键只关闭卡片：Runtime::key 置位后 LiveServices::action 吞掉本次按键，
+    // 避免确认键在关闭卡片的同时又触发打卡/打开卡（两条按键路径先后执行）。
+    bool cardPhotoDismissed{};
     // 黑鸽/小智: Hermes wants to run a computer command. Confirm allows it, Down cancels.
     bool approvalAsk{};
     bool listening() const { return !strcmp(liveValue,"rec"); }

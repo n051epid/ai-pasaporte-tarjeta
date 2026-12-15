@@ -1318,7 +1318,7 @@ void ensureCardPhotoUI(){
     lv_obj_set_size(cardPhotoImg,240,320);
     lv_obj_set_pos(cardPhotoImg,0,0);        // 240×320 原始尺寸，1:1 全屏，无需缩放
     cardPhotoHint=label(cardPhotoRoot,0,300,240,LV_FONT_DEFAULT,0xb9975b);
-    setLabel(cardPhotoHint,"任意键返回");setTextAlign(cardPhotoHint,LV_TEXT_ALIGN_CENTER,0);
+    setLabel(cardPhotoHint,"任意键关闭（含确认键）");setTextAlign(cardPhotoHint,LV_TEXT_ALIGN_CENTER,0);
     lv_obj_set_style_bg_opa(cardPhotoHint,LV_OPA_60,0);
     lv_obj_add_flag(cardPhotoRoot,LV_OBJ_FLAG_HIDDEN);
 }

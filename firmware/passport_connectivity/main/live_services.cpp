@@ -343,6 +343,9 @@ int LiveServices::control(void* value) {
     return 1;
 }
 void LiveServices::action(Key key) {
+    // 纪念卡全屏刚被任意键关闭（Runtime::key 置位）：本次按键已被"返回卡片"消费，
+    // 不能再触发景点打卡/打开卡或其它联网动作。消费一次后立即清除。
+    if(runtime_.model.cardPhotoDismissed){runtime_.model.cardPhotoDismissed=false;return;}
     const auto active=runtime_.active();
 #ifdef PASSPORT_DEVICE
     if(voiceChat(active)&&native_&&native_->approvalPending()){

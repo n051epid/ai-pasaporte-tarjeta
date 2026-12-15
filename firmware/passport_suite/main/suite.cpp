@@ -1559,8 +1559,11 @@ Result Runtime::switchTo(App target, bool failAlloc, bool failStart) {
     return lastResult = Result::Ok;
 }
 void Runtime::key(Key key, uint64_t now) {
-    // 打卡纪念卡全屏显示时，任意键关闭它，不触发页面动作。
-    if(card_photo::showing()){card_photo::dismiss();return;}
+    // 每次按键先清掉上一次可能残留的"关卡片"标志（正常情况下 action 已消费清除）。
+    model.cardPhotoDismissed=false;
+    // 打卡纪念卡全屏显示时，任意键（含确认键）只关闭它，不触发页面动作。
+    // 置位让随后执行的 LiveServices::action 也吞掉本次按键，避免确认键又去打卡。
+    if(card_photo::showing()){card_photo::dismiss();model.cardPhotoDismissed=true;return;}
     tick(now);
     lastInput_ = now;screenOff_ = false; model.confirmTaken = false;
     if(active_==App::Settings){settingsKey(key);return;}
