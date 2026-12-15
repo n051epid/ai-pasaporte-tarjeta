@@ -74,6 +74,7 @@ constexpr Profile kProfiles[] = {
     {"train", "高铁查询", 0, false, false, "高铁"},
     {"black-dove", "黑鸽语音", 88 * 1024, true, false},
     {"flight-radar", "飞行雷达", 0, false, false, "飞行雷达"},
+    {"attractions", "景点卡牌", 0, false, false, "景点卡牌"},
 };
 static_assert(std::size(kProfiles) == static_cast<unsigned>(App::Count));
 }
@@ -1525,6 +1526,7 @@ Result Runtime::switchTo(App target, bool failAlloc, bool failStart) {
     if (target == App::Daily) { model.page.daily.en[0] = model.page.daily.cn[0] = 0; model.dailyBack = model.dailyWant = 0; }
     if (target == App::Quake) model.quakeIndex = 0;
     if (target == App::FlightRadar) { model.flightIndex = 0; model.page.flights = {}; }
+    if (target == App::Attractions) { model.page.attractions = {}; }
     // AI 控制器 opens on the first row, or comes back to the conversations 语音输入 was opened from.
     if (target == App::Codex && !model.aiDictation) {  // aiDictation: only ever set on 语音输入
     model.quotaPage = 0; model.aiLevel = 0; }
@@ -1837,6 +1839,15 @@ void Runtime::key(Key key, uint64_t now) {
         const unsigned count = active_ == App::Quake ? m.quakeCount : active_ == App::Hacker ? m.storyCount : m.page.flights.count;
         auto& index = active_ == App::Quake ? m.quakeIndex : active_ == App::Hacker ? m.storyIndex : m.flightIndex;
         if (count && (key == Key::Up || key == Key::Down)) index = (index + (key == Key::Up ? count - 1 : 1)) % count;
+    } else if (active_ == App::Attractions) {
+        auto& v = model.page.attractions;
+        if (v.tab == attractions::Tab::Nearby) {
+            if (v.poi_count && (key == Key::Up || key == Key::Down))
+                v.poi_index = (v.poi_index + (key == Key::Up ? v.poi_count - 1 : 1)) % v.poi_count;
+        } else {
+            if (v.card_count && (key == Key::Up || key == Key::Down))
+                v.card_index = (v.card_index + (key == Key::Up ? v.card_count - 1 : 1)) % v.card_count;
+        }
     } else if (active_ == App::Quiz) {
         // Up/Down pick an answer; Confirm reveals it, and once revealed asks for the next question.
         auto& m = model;

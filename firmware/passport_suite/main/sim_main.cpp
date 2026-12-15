@@ -117,7 +117,7 @@ void domainTests(Runtime& runtime) {
     puts("CASE_PASS foreground_only_timer_pause_notifications");
 }
 void settingsTests(Runtime& runtime){
-    CHECK(kFunctions.size()==49&&kFunctions.back()==App::Settings&&kFunctions[0]==App::Chat);
+    CHECK(kFunctions.size()==51&&kFunctions.back()==App::Settings&&kFunctions[0]==App::Chat);
     // Physical long-confirm emits Back: each step must follow the hierarchy.
     for(auto app:kFunctions){
         CHECK(runtime.switchTo(app)==Result::Ok);runtime.model.settingsPage=SettingsPage::List;
@@ -1028,6 +1028,19 @@ void toolPagesTests(Runtime& runtime){
      v.rows[2]={"CSN78","A333","7000",0,20,3,10,flight::Status::Arrived,true};
      runtime.key(Key::Up,517);CHECK(m.flightIndex==2);runtime.key(Key::Down,517);CHECK(m.flightIndex==0);
      uiRender(runtime);uiCapture("flight_radar_scope");v.count=0;}
+    // 景点卡牌: two tabs, Up/Down wraps within the selected tab's list.
+    CHECK(runtime.switchTo(App::Attractions)==Result::Ok&&m.page.attractions.tab==attractions::Tab::Nearby);
+    {auto& v=m.page.attractions;v.poi_count=3;
+     attractions::setField(v.pois[0].name,"天安门");v.pois[0].dist_m=1200;
+     attractions::setField(v.pois[1].name,"故宫");v.pois[1].dist_m=2300;
+     attractions::setField(v.pois[2].name,"景山");v.pois[2].dist_m=3400;
+     runtime.key(Key::Up,519);CHECK(v.poi_index==2);runtime.key(Key::Down,519);CHECK(v.poi_index==0);
+     uiRender(runtime);uiCapture("attractions_nearby");
+     v.tab=attractions::Tab::Cards;v.card_count=2;v.poi_count=0;
+     attractions::setField(v.cards[0].name,"故宫");v.cards[0].card_no=1;
+     attractions::setField(v.cards[1].name,"长城");v.cards[1].card_no=2;
+     runtime.key(Key::Up,519);CHECK(v.card_index==1);runtime.key(Key::Down,519);CHECK(v.card_index==0);
+     uiRender(runtime);uiCapture("attractions_cards");v.card_count=0;}
     // 地震速报: Up wraps to the oldest quake, Down back to the newest.
     CHECK(runtime.switchTo(App::Quake)==Result::Ok&&m.quakeIndex==0);m.quakeCount=5;
     m.page.quakes[0]={1792892265,"西藏那曲市巴青县",32,10};m.page.quakes[1]={1792891891,"青海玉树州杂多县",30,10};m.page.quakes[2]={1792880000,"瓦努阿图群岛",61,30};

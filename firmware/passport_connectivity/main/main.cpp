@@ -825,6 +825,8 @@ int execute(const char* name) {
     // 离座锁屏: a long Up calibrates the at-desk signal, a long Down locks the computer now.
     if (previous==App::Guard&&(!strcmp(name,"ap_on")||!strcmp(name,"settings"))) {runtime.wake(now);live.guardCommand(!strcmp(name,"ap_on"));return 0;}
     if (previous==App::Feishu&&(!strcmp(name,"ap_on")||!strcmp(name,"settings"))) {runtime.wake(now);live.feishuCommand(!strcmp(name,"ap_on"));return 0;}
+    // 景点卡牌: a long Up shows 附近景点, a long Down shows 我的卡牌.
+    if (previous==App::Attractions&&(!strcmp(name,"ap_on")||!strcmp(name,"settings"))) {runtime.wake(now);live.attractionsTab(!strcmp(name,"ap_on"));return 0;}
     // 语音指令: a long Down confirms the delete 小智 asked for.
 #ifdef PASSPORT_DEVICE
     if (previous==App::Voice&&!strcmp(name,"settings")) {runtime.wake(now);live.confirmDrop();return 0;}

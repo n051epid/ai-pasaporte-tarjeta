@@ -118,10 +118,10 @@ constexpr int kCells = 9;  // menu: a 3 x 3 page of icons
 constexpr unsigned kDrawRows = 20;
 struct Badge { const char* symbol; uint32_t color; uint32_t ink{}; };  // ink: the icon on its tile (0: the page's dark)
 // Pages that draw their own title and body (no hero card, heading or notice line).
-constexpr bool ownPage(App app){return app==App::Book||app==App::Feishu||app==App::Quake||app==App::Quiz||app==App::Hacker||app==App::Wifi||app==App::Sound||app==App::Motion||app==App::Forecast||app==App::Noise||app==App::Alarm||app==App::Stock||app==App::Macro||app==App::Typhoon||app==App::Hot||app==App::Memo||app==App::Dictation||app==App::Wheel||app==App::Score||app==App::Translate||app==App::Guard||app==App::Todo||app==App::Ledger||app==App::Health||app==App::Calc||app==App::Voice||app==App::Walkie||app==App::Train||app==App::FlightRadar;}
+constexpr bool ownPage(App app){return app==App::Book||app==App::Feishu||app==App::Quake||app==App::Quiz||app==App::Hacker||app==App::Wifi||app==App::Sound||app==App::Motion||app==App::Forecast||app==App::Noise||app==App::Alarm||app==App::Stock||app==App::Macro||app==App::Typhoon||app==App::Hot||app==App::Memo||app==App::Dictation||app==App::Wheel||app==App::Score||app==App::Translate||app==App::Guard||app==App::Todo||app==App::Ledger||app==App::Health||app==App::Calc||app==App::Voice||app==App::Walkie||app==App::Train||app==App::FlightRadar||app==App::Attractions;}
 // Once these pages show content, a refresh or the next item loads behind it instead of under the loading screen.
 bool keepsContent(App app,const Model& m){
-    return (app==App::Podcast&&m.podcastCount)||(app==App::Daily&&*m.page.daily.en)||(app==App::Quiz&&m.quizCount)||(app==App::Quake&&m.quakeCount)||(app==App::Hacker&&m.storyCount)||(app==App::Forecast&&m.page.forecast.days)||(app==App::Stock&&m.stockCount)||app==App::Macro||(app==App::Typhoon&&m.page.typhoon.count)||(app==App::Hot&&m.hotCount)||app==App::Memo||app==App::Translate||app==App::Guard||(app==App::Feishu&&m.page.feishu.count)||app==App::Train||(app==App::FlightRadar&&m.page.flights.count);
+    return (app==App::Podcast&&m.podcastCount)||(app==App::Daily&&*m.page.daily.en)||(app==App::Quiz&&m.quizCount)||(app==App::Quake&&m.quakeCount)||(app==App::Hacker&&m.storyCount)||(app==App::Forecast&&m.page.forecast.days)||(app==App::Stock&&m.stockCount)||app==App::Macro||(app==App::Typhoon&&m.page.typhoon.count)||(app==App::Hot&&m.hotCount)||app==App::Memo||app==App::Translate||app==App::Guard||(app==App::Feishu&&m.page.feishu.count)||app==App::Train||(app==App::FlightRadar&&m.page.flights.count)||(app==App::Attractions&&(m.page.attractions.poi_count||m.page.attractions.card_count));
 }
 // 健康记录's key hints (key_hints.hpp has the tabs).
 // 高铁查询's key hints (key_hints.hpp has the tabs).
@@ -172,6 +172,7 @@ Badge appBadge(App app){
     case App::Daily: return {"Aa",0x5fd3ff};
     case App::Quake: return {LV_SYMBOL_GPS,0xff8a3d};
     case App::FlightRadar: return {ICON_PLANE,0x5fd3ff};
+    case App::Attractions: return {LV_SYMBOL_IMAGE,0x34d399};
     case App::Quiz: return {"?",0xfbbf24};
     case App::Hacker: return {"Y",0xff6600};
     case App::Wifi: return {LV_SYMBOL_WIFI,0x5fd3ff};
@@ -1230,6 +1231,65 @@ void renderFlightRadar(const Model& m){
     setLabel(flightSide,text);
     flightDetailScroll();
     lv_obj_invalidate(flightView);
+}
+// 景点卡牌: a tab (附近景点 / 我的卡牌) and a compact selectable list.
+lv_obj_t *atrRoot,*atrMeta,*atrHead,*atrDetail,*atrHint;
+lv_obj_t *atrRows[7];
+void initAttractions(lv_obj_t* screen){
+    atrRoot=lv_obj_create(screen);box(atrRoot,0,35,240,257,kBg);
+    atrMeta=label(atrRoot,10,3,220,LV_FONT_DEFAULT,kMuted);
+    atrHead=label(atrRoot,10,26,220,LV_FONT_DEFAULT,kText);
+    auto* panel=card(atrRoot,10,52);
+    atrDetail=label(panel,6,4,204,LV_FONT_DEFAULT,kText);
+    lv_obj_set_height(atrDetail,72);lv_label_set_long_mode(atrDetail,LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_line_space(atrDetail,2,0);
+    for(unsigned i=0;i<7;++i){
+        atrRows[i]=textRow(atrRoot,10,132+i*17,220,kMuted);
+        lv_obj_set_height(atrRows[i],17);
+    }
+    atrHint=label(atrRoot,10,254,220,LV_FONT_DEFAULT,kMuted);
+}
+void renderAttractions(const Model& m){
+    const auto& v=m.page.attractions;
+    const bool cards=v.tab==attractions::Tab::Cards;
+    char text[240];
+    if(m.livePhase==LivePhase::Error&&!cards&&!v.poi_count&&!v.card_count){
+        setLabel(atrMeta,"连接失败");setLabel(atrHead,m.liveState);
+    }else{
+        snprintf(text,sizeof(text),"%s · 会员 %s",cards?"我的卡牌":"附近景点",*v.member_no?v.member_no:"—");
+        setLabel(atrMeta,text);
+    }
+    if(cards){
+        snprintf(text,sizeof(text),"%u 张纪念卡",v.card_count);setLabel(atrHead,text);
+        if(v.card_count){
+            const auto& c=v.cards[v.card_index%v.card_count];
+            snprintf(text,sizeof(text),"%s · %s\nNo.%04u · 已打卡 %u 人\n%s%s",*c.name?c.name:"未命名",*c.city?c.city:"",
+                     c.card_no,c.checkins,c.checked_in?"✓ 已打卡 · ":"",*c.address?c.address:"");
+        }else strcpy(text,"长按上键去找附近景点");
+        setLabel(atrDetail,text);
+        for(unsigned i=0;i<7;++i){
+            unsigned row=i;  // simple: show from the first; highlight the selected one
+            if(row<v.card_count){const auto& c=v.cards[row];
+                snprintf(text,sizeof(text),"%s%s No.%04u %s",row==v.card_index?"> ":"  ",*c.name?c.name:"未命名",c.card_no,c.checked_in?"✓":"");
+                setLabel(atrRows[i],text);lv_obj_set_style_text_color(atrRows[i],lv_color_hex(row==v.card_index?0x5fd3ff:0x9aa4b2),0);
+            }else setLabel(atrRows[i],"");
+        }
+        setLabel(atrHint,"上下选择 · 确认打卡 · 长按上附近/下卡牌");
+    }else{
+        snprintf(text,sizeof(text),"%u 个景点",v.poi_count);setLabel(atrHead,text);
+        if(v.poi_count){
+            const auto& p=v.pois[v.poi_index%v.poi_count];
+            snprintf(text,sizeof(text),"%s · %s\n距离 %u m\n%s",*p.name?p.name:"未命名",*p.city?p.city:"",p.dist_m,*p.address?p.address:"");
+        }else strcpy(text,"长按上键搜索附近景点");
+        setLabel(atrDetail,text);
+        for(unsigned i=0;i<7;++i){
+            if(i<v.poi_count){const auto& p=v.pois[i];
+                snprintf(text,sizeof(text),"%s%u m %s",i==v.poi_index?"> ":"  ",p.dist_m,*p.name?p.name:"未命名");
+                setLabel(atrRows[i],text);lv_obj_set_style_text_color(atrRows[i],lv_color_hex(i==v.poi_index?0x5fd3ff:0x9aa4b2),0);
+            }else setLabel(atrRows[i],"");
+        }
+        setLabel(atrHint,"上下选择 · 确认生成卡牌 · 长按上附近/下卡牌");
+    }
 }
 // 地震速报: the chosen quake large (magnitude coloured by strength), the next few listed under it.
 lv_obj_t *quakeRoot,*quakeMeta,*quakeMag,*quakeLevel,*quakePlace,*quakeDepth,*quakeTime,*quakeNext[4];
@@ -3347,6 +3407,7 @@ void uiInit() {
     else if(guiApp==App::Daily)initDaily(screen);
     else if(guiApp==App::Quake)initQuake(screen);
     else if(guiApp==App::FlightRadar)initFlightRadar(screen);
+    else if(guiApp==App::Attractions)initAttractions(screen);
     else if(guiApp==App::Quiz)initQuiz(screen);
     else if(guiApp==App::Hacker)initHacker(screen);
     else if(guiApp==App::Wifi)initWifi(screen);
@@ -3530,6 +3591,7 @@ void uiRender(const Runtime& runtime) {
     } else if(app==App::Daily){renderDaily(model);
     } else if(app==App::Quake){renderQuake(model);
     } else if(app==App::FlightRadar){renderFlightRadar(model);
+    } else if(app==App::Attractions){renderAttractions(model);
     } else if(app==App::Quiz){renderQuiz(model);
     } else if(app==App::Hacker){renderHacker(model);
     } else if(app==App::Wifi){renderWifi(model);

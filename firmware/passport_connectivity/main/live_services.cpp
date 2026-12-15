@@ -124,6 +124,7 @@ bool LiveServices::snapshotJson(char* output,size_t size){
     {const auto& m=runtime_.model;const auto a=runtime_.active();char values[96]{};
      if(a==App::Quake)snprintf(values,sizeof(values),",\"quakes\":%u",m.quakeCount);
      if(a==App::FlightRadar)snprintf(values,sizeof(values),",\"flights\":%u",m.page.flights.count);
+     if(a==App::Attractions)snprintf(values,sizeof(values),",\"attractions\":[%u,%u]",m.page.attractions.poi_count,m.page.attractions.card_count);
      if(a==App::Hacker)snprintf(values,sizeof(values),",\"stories\":%u",m.storyCount);
      // rows, the one picked, the one whose track is shown, track points, forecast points.
      if(a==App::Typhoon){const auto& t=m.page.typhoon;snprintf(values,sizeof(values),",\"typhoon\":[%u,%u,%u,%u,%u]",t.count,m.typhoonIndex,t.shown,t.points,t.ahead);}
@@ -405,6 +406,14 @@ void LiveServices::action(Key key) {
     if(key==Key::Confirm&&active==App::Radio&&(runtime_.model.radioList||runtime_.model.radioPlay||runtime_.model.radioArea))return;
     if(key==Key::Confirm&&runtime_.model.livePhase==LivePhase::Error&&active!=App::Macro) { request("enter");runtime_.model.livePhase=LivePhase::Loading;loadingAt_=requestedAt_=esp_timer_get_time()/1000000;return; }
     if(key==Key::Confirm&&active==App::Daily) { request("say"); return; }
+    // 景点卡牌: Confirm on 附近景点 generates a card for the selected POI; on 我的卡牌 checks in.
+    if(key==Key::Confirm&&active==App::Attractions){
+        const auto& v=runtime_.model.page.attractions;
+        char op[48];
+        if(v.tab==attractions::Tab::Nearby){ if(!v.poi_count) return; snprintf(op,sizeof(op),"card:%s",v.pois[v.poi_index].id); }
+        else { if(!v.card_count) return; snprintf(op,sizeof(op),"checkin:%lu",(unsigned long)v.cards[v.card_index].id); }
+        request(op); return;
+    }
     // Confirm on the list opens the player (tick asks for the program); in the player it plays or pauses.
     // 选期's Confirm picked an episode instead (tick plays it).
     if(key==Key::Confirm&&active==App::Podcast) { const auto& m=runtime_.model;if(m.podcastPlayer&&!m.podcastEpisodes&&!m.podcastEpPick&&podcastAsked_>=0)request("toggle"); return; }
@@ -842,6 +851,29 @@ bool LiveServices::tick(uint64_t now) {
                 }
                 if(model.flightIndex>=v.count)model.flightIndex=0;
             }
+            if(active==App::Attractions&&cJSON_IsObject(field(json,"attractions"))){
+                auto& v=model.page.attractions;const auto* o=field(json,"attractions");const cJSON* it;
+                copy(v.member_no,string(o,"m"));
+                cJSON_ArrayForEach(it,field(o,"p")){
+                    if(v.poi_count>=attractions::kMaxPois)break;
+                    auto& r=v.pois[v.poi_count++];attractions::setField(r.id,string(it,"i"));attractions::setField(r.name,string(it,"n"));
+                    attractions::setField(r.city,string(it,"c"));attractions::setField(r.address,string(it,"a"));
+                    r.dist_m=std::clamp(number(it,"d",0),0.0,65535.0);
+                }
+                if(cJSON_IsArray(field(o,"c"))){
+                    v.card_count=0;
+                    cJSON_ArrayForEach(it,field(o,"c")){
+                        if(v.card_count>=attractions::kMaxCards)break;
+                        auto& r=v.cards[v.card_count++];r.id=std::clamp(number(it,"i",0),0.0,4294967295.0);
+                        attractions::setField(r.poi_id,string(it,"p"));attractions::setField(r.name,string(it,"n"));
+                        attractions::setField(r.city,string(it,"c"));attractions::setField(r.address,string(it,"a"));
+                        r.card_no=std::clamp(number(it,"no",0),0.0,65535.0);r.checkins=std::clamp(number(it,"k",0),0.0,65535.0);
+                        r.checked_in=cJSON_IsTrue(field(it,"in"));
+                    }
+                }
+                if(v.tab==attractions::Tab::Nearby&&v.poi_index>=v.poi_count)v.poi_index=0;
+                if(v.tab==attractions::Tab::Cards&&v.card_index>=v.card_count)v.card_index=0;
+            }
             if(active==App::Hacker&&cJSON_IsArray(field(json,"stories"))){
                 auto& m=model;m.storyCount=0;const cJSON* item;
                 cJSON_ArrayForEach(item,field(json,"stories")){
@@ -935,7 +967,7 @@ bool LiveServices::tick(uint64_t now) {
         cJSON_Delete(json); mbedtls_platform_zeroize(&message,sizeof(message)); renderLocal(now);
         printf("SERVICE_APPLIED received=%lu stale=%lu\n",static_cast<unsigned long>(received_),static_cast<unsigned long>(stale_));
     }
-    const uint64_t interval=active==App::Monitor ? 2 : active==App::Codex ? 10 : active==App::Guard ? 30 : active==App::News ? (model.newsPage==1?120:0) : active==App::Rate||active==App::Forecast||active==App::Macro ? 1800 : active==App::Stock ? 20 : active==App::Quake ? 300 : active==App::FlightRadar ? 45 : active==App::Hacker ? 900 : active==App::Typhoon ? 1800 : active==App::Train ? 300 : active==App::Hot ? 600 : (active==App::Home) ?
+    const uint64_t interval=active==App::Monitor ? 2 : active==App::Codex ? 10 : active==App::Guard ? 30 : active==App::News ? (model.newsPage==1?120:0) : active==App::Rate||active==App::Forecast||active==App::Macro ? 1800 : active==App::Stock ? 20 : active==App::Quake ? 300 : active==App::FlightRadar ? 45 : active==App::Attractions ? 900 : active==App::Hacker ? 900 : active==App::Typhoon ? 1800 : active==App::Train ? 300 : active==App::Hot ? 600 : (active==App::Home) ?
 #ifdef PASSPORT_DEVICE
         weatherRefreshSeconds(model.weatherReading.known)
 #else

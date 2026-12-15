@@ -10,6 +10,7 @@
 #include "weather.hpp"
 #include "typhoon.hpp"
 #include "flight_radar.hpp"
+#include "attractions.hpp"
 #include "alarm.hpp"
 #include "calc.hpp"
 #include "macro.hpp"
@@ -192,6 +193,7 @@ struct Model {
         HealthBook health;  // 健康记录
         TrainView train;    // 高铁查询
         flight::View flights;  // 飞行雷达
+        attractions::View attractions;  // 景点卡牌: nearby / search POIs and my cards
         // 语音计算器: the sums worked out on this visit, newest first (calcCount of them).
         std::array<calc::Row,8> calc;
         // 中英翻译: what was said and its translation (toEnglish: Chinese was said), by engine 1 腾讯翻译君 / 2 MyMemory

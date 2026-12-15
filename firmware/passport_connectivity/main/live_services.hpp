@@ -83,6 +83,14 @@ public:
     void guardCommand(bool calibrate) { if(runtime_.active()==App::Guard) request(calibrate?"cal":"lock"); }
     // 飞书提醒: a long Up brings Feishu forward on the computer, a long Down steps the alert mode there.
     void feishuCommand(bool open) { if(runtime_.active()==App::Feishu) request(open?"open":"mode"); }
+    // 景点卡牌: a long Up shows 附近景点, a long Down shows 我的卡牌.
+    void attractionsTab(bool nearby) {
+        if(runtime_.active()!=App::Attractions)return;
+        auto& v=runtime_.model.page.attractions;
+        v.tab=nearby?attractions::Tab::Nearby:attractions::Tab::Cards;
+        v.poi_index=v.card_index=0;
+        request(nearby?"nearby":"me");
+    }
     // AI 控制器: a long Down marks every reply read (seen on the computer already); the computer keeps it.
     void aiReadAll() {
         if(runtime_.active()!=App::Codex)return;
