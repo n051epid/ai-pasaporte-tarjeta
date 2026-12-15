@@ -45,6 +45,9 @@ constexpr const char* kBlackDoveOta=CONFIG_PASSPORT_BLACK_DOVE_OTA_URL;
 const cJSON* item(const cJSON* j,const char* k){return cJSON_GetObjectItemCaseSensitive(j,k);}
 const char* str(const cJSON* j,const char* k){const auto* v=item(j,k);return cJSON_IsString(v)?v->valuestring:"";}
 double num(const cJSON* j,const char* k){const auto* v=item(j,k);return cJSON_IsNumber(v)?v->valuedouble:NAN;}
+// 后端 card_no 以补零字符串返回（如 "000003"），num() 只认 number 会读成 NAN；
+// 这里同时兼容数字与字符串序号。
+double numText(const cJSON* j,const char* k){const auto* v=item(j,k);if(cJSON_IsNumber(v))return v->valuedouble;if(cJSON_IsString(v)&&v->valuestring&&*v->valuestring)return atof(v->valuestring);return NAN;}
 template<size_t N> void copy(char(&to)[N],const char* from){size_t n=std::min(strlen(from),N-1);while(n&&(static_cast<unsigned char>(from[n])&0xc0)==0x80)--n;memcpy(to,from,n);to[n]=0;}
 struct Json{cJSON* value{};~Json(){cJSON_Delete(value);}Json()=default;explicit Json(cJSON* v):value(v){};Json(const Json&)=delete;Json& operator=(const Json&)=delete;};
 bool nvsString(nvs_handle_t h,const char* key,char* out,size_t capacity){size_t n=capacity;return nvs_get_str(h,key,out,&n)==ESP_OK&&n>1&&n<=capacity;}
@@ -1837,7 +1840,7 @@ void NativeServices::attractions(){
             auto& row=v.cards[v.card_count++];
             attractions::setField(row.poi_id,str(c,"poi_id"));attractions::setField(row.name,str(c,"name"));
             attractions::setField(row.city,str(c,"city"));attractions::setField(row.address,str(c,"address"));
-            double id=num(c,"id"),no=num(c,"card_no"),cnt=num(c,"checkin_count");
+            double id=num(c,"id"),no=numText(c,"card_no"),cnt=num(c,"checkin_count");
             row.id=std::isfinite(id)?uint32_t(id):0;row.card_no=std::isfinite(no)?uint32_t(std::clamp(no,0.0,999999.0)):0;
             row.checkins=std::isfinite(cnt)?uint16_t(std::clamp(cnt,0.0,65535.0)):0;
             row.checked_in=cJSON_IsBool(item(c,"checked_in"))&&cJSON_IsTrue(item(c,"checked_in"));

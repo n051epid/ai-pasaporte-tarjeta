@@ -1275,14 +1275,15 @@ void renderAttractions(const Model& m){
         snprintf(text,sizeof(text),"%u 张纪念卡",v.card_count);setLabel(atrHead,text);
         if(v.card_count){
             const auto& c=v.cards[v.card_index%v.card_count];
+            // 不用 ✓(U+2713)：字库无此字形会渲染成方框；"已打卡"文字本身已表达状态。
             snprintf(text,sizeof(text),"%s · %s\nNo.%06lu · 已打卡 %u 人\n%s%s",*c.name?c.name:"未命名",*c.city?c.city:"",
-                     static_cast<unsigned long>(c.card_no),c.checkins,c.checked_in?"✓ 已打卡 · ":"",*c.address?c.address:"");
+                     static_cast<unsigned long>(c.card_no),c.checkins,c.checked_in?"已打卡 · ":"",*c.address?c.address:"");
         }else strcpy(text,"长按上键去找附近景点");
         setLabel(atrDetail,text);
         for(unsigned i=0;i<7;++i){
             unsigned row=i;  // simple: show from the first; highlight the selected one
             if(row<v.card_count){const auto& c=v.cards[row];
-                snprintf(text,sizeof(text),"%s%s No.%06lu %s",row==v.card_index?"> ":"  ",*c.name?c.name:"未命名",static_cast<unsigned long>(c.card_no),c.checked_in?"✓":"");
+                snprintf(text,sizeof(text),"%s%s No.%06lu %s",row==v.card_index?"> ":"  ",*c.name?c.name:"未命名",static_cast<unsigned long>(c.card_no),c.checked_in?"已":"");
                 setLabel(atrRows[i],text);lv_obj_set_style_text_color(atrRows[i],lv_color_hex(row==v.card_index?0x5fd3ff:0x9aa4b2),0);
             }else setLabel(atrRows[i],"");
         }
