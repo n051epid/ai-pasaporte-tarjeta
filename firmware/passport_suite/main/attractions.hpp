@@ -26,7 +26,7 @@ struct Card {
     char name[28]{};
     char city[16]{};
     char address[40]{};
-    uint16_t card_no{};  // 景区内收藏序号
+    uint32_t card_no{};  // 景区内收藏序号（6 位）
     uint16_t checkins{}; // 该景区全站打卡人数
     bool checked_in{};
 };

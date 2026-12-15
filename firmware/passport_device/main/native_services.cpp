@@ -3,6 +3,7 @@
 #include "board.hpp"
 #include "network_policy.hpp"
 #include "word_list.hpp"
+#include "card_photo.hpp"
 #include "lunar.hpp"
 #include "voice_add.hpp"
 #include "cJSON.h"
@@ -1690,11 +1691,25 @@ void NativeServices::flightRadar(){
     }
     publish(current_,"已更新","ready");
 }
+// 景点卡牌纪念卡缩略图下载：fetch 的 sink 流式接收二进制（不走 JSON/堆）。
+namespace {
+struct ThumbSink { uint8_t buf[card_photo::kTotalBytes]; size_t used; bool overflow; };
+bool thumbSink(void* ctx, const char* data, size_t len) {
+    auto* s = static_cast<ThumbSink*>(ctx);
+    if (s->used + len > sizeof(s->buf)) { s->overflow = true; return false; }
+    memcpy(s->buf + s->used, data, len);
+    s->used += len;
+    return true;
+}
+}  // namespace
+
 // 景点卡牌: 自建后台 (/api/badge/attractions) with the badge MAC as the stable identity.
 // operations: "enter" (my cards), "nearby", "search:<kw>", "card:<poi_id>", "checkin:<id>".
 void NativeServices::attractions(){
     static constexpr char kBase[]="https://aipassport.soloworks.online/api/badge/attractions";
-    publish(current_,"正在连接景点服务","loading");
+    // 打卡要先写库再让后台渲染纪念卡 PNG，耗时更长，给一句明确的加载文案。
+    const bool checking=!strncmp(current_.operation,"checkin:",8);
+    publish(current_,checking?"正在打卡·生成纪念卡…":"正在连接景点服务","loading");
     uint8_t raw[6]{};esp_read_mac(raw,ESP_MAC_WIFI_STA);
     char deviceId[24]{};snprintf(deviceId,sizeof(deviceId),"%02x:%02x:%02x:%02x:%02x:%02x",raw[0],raw[1],raw[2],raw[3],raw[4],raw[5]);
     // MAC 只是身份/展示，后端鉴权靠固件 NVS 里的 64 位 api_token（Bearer）。只公开 MAC 不会被人冒充。
@@ -1749,7 +1764,7 @@ void NativeServices::attractions(){
             attractions::setField(row.poi_id,str(c,"poi_id"));attractions::setField(row.name,str(c,"name"));
             attractions::setField(row.city,str(c,"city"));attractions::setField(row.address,str(c,"address"));
             double id=num(c,"id"),no=num(c,"card_no"),cnt=num(c,"checkin_count");
-            row.id=std::isfinite(id)?uint32_t(id):0;row.card_no=std::isfinite(no)?uint16_t(no):0;
+            row.id=std::isfinite(id)?uint32_t(id):0;row.card_no=std::isfinite(no)?uint32_t(std::clamp(no,0.0,999999.0)):0;
             row.checkins=std::isfinite(cnt)?uint16_t(std::clamp(cnt,0.0,65535.0)):0;
             row.checked_in=cJSON_IsBool(item(c,"checked_in"))&&cJSON_IsTrue(item(c,"checked_in"));
         };
@@ -1757,6 +1772,21 @@ void NativeServices::attractions(){
     }
     if(!wantPois&&!v.card_count){publish(current_,"还没有纪念卡","ready");return;}
     if(wantPois&&!v.poi_count){publish(current_,"附近暂无景区","ready");return;}
+    // 打卡成功后把后台生成的纪念卡缩略图下载下来，交给 UI 全屏显示。
+    // 不阻塞主流程：失败就保持原样，用户仍能看到打卡结果文字。
+    if(checking){
+        const char* thumb=str(json.value,"thumb_url");
+        char thumbUrl[288]{};
+        if(thumb&&*thumb)snprintf(thumbUrl,sizeof(thumbUrl),"https://aipassport.soloworks.online%s",thumb);
+        else if(v.card_count)snprintf(thumbUrl,sizeof(thumbUrl),"%s/cards/%lu/thumb",kBase,(unsigned long)v.cards[0].id);
+        if(*thumbUrl&&!cancelled()){
+            card_photo::cancelPending();
+            static ThumbSink sink{};sink.used=0;sink.overflow=false;
+            if(fetch(thumbUrl,nullptr,0,thumbSink,&sink,nullptr,nullptr,headers)){
+                if(!sink.overflow)card_photo::accept(sink.buf,sink.used);
+            }
+        }
+    }
     publish(current_,"已更新","ready");
 }
 // Hacker News front page through Algolia's search API: one HTTPS request, about 2.5 KB for ten stories.

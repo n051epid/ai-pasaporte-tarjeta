@@ -1,4 +1,5 @@
 #include "suite.hpp"
+#include "card_photo.hpp"
 #include "radio_stations.hpp"
 #include "i18n.hpp"
 #include <algorithm>
@@ -1431,6 +1432,7 @@ Result Runtime::switchTo(App target, bool failAlloc, bool failStart) {
     if (target >= App::Count || (static_cast<unsigned>(target)==6||static_cast<unsigned>(target)==8)) return lastResult = Result::Invalid;
     if (target == active_ && !quarantined_) return lastResult = Result::Ok;
     ++generation_; // Invalidate every old callback before requesting quiescence.
+    card_photo::cancelPending();
     if (!worker_.stop()) {
         quarantined_ = true;
         return lastResult = Result::StopTimeout; // Never free an unacknowledged owner.
@@ -1557,6 +1559,8 @@ Result Runtime::switchTo(App target, bool failAlloc, bool failStart) {
     return lastResult = Result::Ok;
 }
 void Runtime::key(Key key, uint64_t now) {
+    // 打卡纪念卡全屏显示时，任意键关闭它，不触发页面动作。
+    if(card_photo::showing()){card_photo::dismiss();return;}
     tick(now);
     lastInput_ = now;screenOff_ = false; model.confirmTaken = false;
     if(active_==App::Settings){settingsKey(key);return;}

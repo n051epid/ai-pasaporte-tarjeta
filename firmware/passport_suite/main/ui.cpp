@@ -1,4 +1,5 @@
 #include "suite.hpp"
+#include "card_photo.hpp"
 #include "ui_pool_buffer.hpp"
 #include "home_ui.hpp"
 #include "status_bar.hpp"
@@ -1265,18 +1266,23 @@ void renderAttractions(const Model& m){
                  *v.device_id?" · ":"",*v.device_id?v.device_id:"");
         setLabel(atrMeta,text);
     }
-    if(cards){
+    if(m.livePhase==LivePhase::Loading&&*m.liveState){
+        // 打卡时后台要写库并渲染纪念卡 PNG，耗时较久：liveState 已带具体文案
+        // （"正在打卡·生成纪念卡…"），显示在标题行，避免看起来像没反应。
+        setLabel(atrHead,m.liveState);
+        setLabel(atrDetail,"请稍候…");
+    }else if(cards){
         snprintf(text,sizeof(text),"%u 张纪念卡",v.card_count);setLabel(atrHead,text);
         if(v.card_count){
             const auto& c=v.cards[v.card_index%v.card_count];
-            snprintf(text,sizeof(text),"%s · %s\nNo.%04u · 已打卡 %u 人\n%s%s",*c.name?c.name:"未命名",*c.city?c.city:"",
-                     c.card_no,c.checkins,c.checked_in?"✓ 已打卡 · ":"",*c.address?c.address:"");
+            snprintf(text,sizeof(text),"%s · %s\nNo.%06lu · 已打卡 %u 人\n%s%s",*c.name?c.name:"未命名",*c.city?c.city:"",
+                     static_cast<unsigned long>(c.card_no),c.checkins,c.checked_in?"✓ 已打卡 · ":"",*c.address?c.address:"");
         }else strcpy(text,"长按上键去找附近景点");
         setLabel(atrDetail,text);
         for(unsigned i=0;i<7;++i){
             unsigned row=i;  // simple: show from the first; highlight the selected one
             if(row<v.card_count){const auto& c=v.cards[row];
-                snprintf(text,sizeof(text),"%s%s No.%04u %s",row==v.card_index?"> ":"  ",*c.name?c.name:"未命名",c.card_no,c.checked_in?"✓":"");
+                snprintf(text,sizeof(text),"%s%s No.%06lu %s",row==v.card_index?"> ":"  ",*c.name?c.name:"未命名",static_cast<unsigned long>(c.card_no),c.checked_in?"✓":"");
                 setLabel(atrRows[i],text);lv_obj_set_style_text_color(atrRows[i],lv_color_hex(row==v.card_index?0x5fd3ff:0x9aa4b2),0);
             }else setLabel(atrRows[i],"");
         }
@@ -1293,6 +1299,43 @@ void renderAttractions(const Model& m){
                 setLabel(atrRows[i],text);lv_obj_set_style_text_color(atrRows[i],lv_color_hex(i==v.poi_index?0x5fd3ff:0x9aa4b2),0);
             }else setLabel(atrRows[i],"");
         }
+    }
+}
+
+// 打卡成功后全屏显示纪念卡缩略图：覆盖在 lv_layer_top，独立于页面切换；任意键关闭。
+lv_obj_t *cardPhotoRoot{nullptr},*cardPhotoImg{nullptr},*cardPhotoHint{nullptr};
+void ensureCardPhotoUI(){
+    if(cardPhotoRoot)return;
+    lv_obj_t* layer=lv_layer_top();
+    cardPhotoRoot=lv_obj_create(layer);
+    lv_obj_set_size(cardPhotoRoot,240,320);lv_obj_set_pos(cardPhotoRoot,0,0);
+    lv_obj_set_style_bg_color(cardPhotoRoot,lv_color_hex(0x0d1714),0);
+    lv_obj_set_style_bg_opa(cardPhotoRoot,LV_OPA_COVER,0);
+    lv_obj_set_style_pad_all(cardPhotoRoot,0,0);lv_obj_set_style_border_width(cardPhotoRoot,0,0);
+    lv_obj_clear_flag(cardPhotoRoot,LV_OBJ_FLAG_SCROLLABLE);
+    cardPhotoImg=lv_image_create(cardPhotoRoot);
+    lv_obj_set_size(cardPhotoImg,240,320);
+    lv_image_set_src(cardPhotoImg,&card_photo::dsc);
+    lv_image_set_scale(cardPhotoImg,512);   // LVGL: 256 = 1x；120×160 放大 2 倍填满屏幕
+    lv_obj_set_align(cardPhotoImg,LV_ALIGN_CENTER);
+    cardPhotoHint=label(cardPhotoRoot,0,296,240,LV_FONT_DEFAULT,0xb9975b);
+    setLabel(cardPhotoHint,"任意键返回");setTextAlign(cardPhotoHint,LV_TEXT_ALIGN_CENTER,0);
+    lv_obj_add_flag(cardPhotoRoot,LV_OBJ_FLAG_HIDDEN);
+}
+void renderCardPhoto(){
+    if(card_photo::takePending()){
+        ensureCardPhotoUI();
+        // 同一张 dsc 可能被多次显示：先置空再设回，强制 LVGL 丢弃解码缓存重读新数据。
+        lv_image_set_src(cardPhotoImg,nullptr);
+        lv_image_set_src(cardPhotoImg,&card_photo::dsc);
+    }
+    // showing 状态是显示与否的唯一来源：dismiss() 后下一帧自动隐藏。
+    if(!cardPhotoRoot)return;
+    if(card_photo::showing()){
+        if(lv_obj_has_flag(cardPhotoRoot,LV_OBJ_FLAG_HIDDEN))lv_obj_remove_flag(cardPhotoRoot,LV_OBJ_FLAG_HIDDEN);
+        lv_obj_move_foreground(cardPhotoRoot);
+    }else if(!lv_obj_has_flag(cardPhotoRoot,LV_OBJ_FLAG_HIDDEN)){
+        lv_obj_add_flag(cardPhotoRoot,LV_OBJ_FLAG_HIDDEN);
     }
 }
 // 地震速报: the chosen quake large (magnitude coloured by strength), the next few listed under it.
@@ -3731,6 +3774,7 @@ void uiRender(const Runtime& runtime) {
     if(voiceChat(app)){char status[192];snprintf(status,sizeof(status),"%s音量 %u%%",model.live&&*model.liveLines[2]?model.liveLines[2]:"",model.volume);setLabel(lines[0],status);}
     if(showDashboard){visible(value,false);for(auto* line:lines)visible(line,false);}
     renderConnection(runtime);
+    renderCardPhoto();
     lv_timer_handler();lv_refr_now(display);trackUiMemory();
 }
 bool bodyAnimating(const Runtime& runtime);
@@ -3741,6 +3785,7 @@ void uiAnimate(const Runtime& runtime){
     // beside 语音唤醒, and more on the hand-drawn pages, which repaint their whole body.
     if(bodyAnimating(runtime)||!uiPreparedFor(runtime.active())){uiRender(runtime);return;}
     renderChrome(runtime);
+    renderCardPhoto();
     lv_timer_handler();lv_refr_now(display);trackUiMemory();
 }
 unsigned uiTextLines(const char* s,int width){unsigned n=0;while(*s){s=lineEnd(s,width);++n;}return n;}

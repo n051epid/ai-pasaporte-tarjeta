@@ -867,7 +867,7 @@ bool LiveServices::tick(uint64_t now) {
                         auto& r=v.cards[v.card_count++];r.id=std::clamp(number(it,"i",0),0.0,4294967295.0);
                         attractions::setField(r.poi_id,string(it,"p"));attractions::setField(r.name,string(it,"n"));
                         attractions::setField(r.city,string(it,"c"));attractions::setField(r.address,string(it,"a"));
-                        r.card_no=std::clamp(number(it,"no",0),0.0,65535.0);r.checkins=std::clamp(number(it,"k",0),0.0,65535.0);
+                        r.card_no=std::clamp(number(it,"no",0),0.0,999999.0);r.checkins=std::clamp(number(it,"k",0),0.0,65535.0);
                         r.checked_in=cJSON_IsTrue(field(it,"in"));
                     }
                 }
