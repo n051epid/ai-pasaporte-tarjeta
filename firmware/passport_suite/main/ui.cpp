@@ -1259,11 +1259,10 @@ void renderAttractions(const Model& m){
     if(m.livePhase==LivePhase::Error&&!cards&&!v.poi_count&&!v.card_count){
         setLabel(atrMeta,"连接失败");setLabel(atrHead,m.liveState);
     }else{
-        // 只显示会员号后 4 位：窄屏里完整 12 位会把标题挤成两行、压住下一行。
-        const char* no=*v.member_no?v.member_no:"";
-        const size_t len=strlen(no);
-        const char* tail=len>4?no+len-4:no;
-        snprintf(text,sizeof(text),"%s · 会员 %s",cards?"我的卡牌":"附近景点",*tail?tail:"—");
+        // 对外身份用本机 MAC（无冒号 12 位）：用户一眼认出是哪块硬件，不必记会员号。
+        // 完整会员号仍由后台持有、用于数据校验；展示层只认 MAC。
+        snprintf(text,sizeof(text),"%s%s%s",cards?"我的卡牌":"附近景点",
+                 *v.device_id?" · ":"",*v.device_id?v.device_id:"");
         setLabel(atrMeta,text);
     }
     if(cards){

@@ -853,7 +853,7 @@ bool LiveServices::tick(uint64_t now) {
             }
             if(active==App::Attractions&&cJSON_IsObject(field(json,"attractions"))){
                 auto& v=model.page.attractions;const auto* o=field(json,"attractions");const cJSON* it;
-                copy(v.member_no,string(o,"m"));
+                copy(v.member_no,string(o,"m"));copy(v.device_id,string(o,"d"));
                 cJSON_ArrayForEach(it,field(o,"p")){
                     if(v.poi_count>=attractions::kMaxPois)break;
                     auto& r=v.pois[v.poi_count++];attractions::setField(r.id,string(it,"i"));attractions::setField(r.name,string(it,"n"));

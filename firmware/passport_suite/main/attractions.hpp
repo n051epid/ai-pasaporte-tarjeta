@@ -36,6 +36,7 @@ enum class Tab : uint8_t { Nearby, Cards };
 struct View {
     Tab tab{Tab::Nearby};
     char member_no[16]{};
+    char device_id[13]{};   // 本机 WiFi MAC，无冒号大写 12 位（对外展示的硬件身份）
     Poi pois[kMaxPois]{};
     uint8_t poi_count{};
     Card cards[kMaxCards]{};

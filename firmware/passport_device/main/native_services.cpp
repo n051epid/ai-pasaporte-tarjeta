@@ -114,7 +114,7 @@ void NativeServices::publish(const Job& job,const char* state,const char* phase,
             cJSON_AddStringToObject(a,"sq",r.squawk);cJSON_AddNumberToObject(a,"a",r.alt_m);cJSON_AddNumberToObject(a,"s",r.speed_kmh);cJSON_AddNumberToObject(a,"d",r.dist_km);cJSON_AddNumberToObject(a,"b",r.bearing);
             cJSON_AddNumberToObject(a,"g",r.ground?1:0);cJSON_AddNumberToObject(a,"st",int(r.status));cJSON_AddItemToArray(list,a);}}
     if(job.app==App::Attractions){const auto& v=page_.attractions;auto* o=cJSON_AddObjectToObject(j.value,"attractions");
-        cJSON_AddNumberToObject(o,"tab",int(v.tab));cJSON_AddStringToObject(o,"m",v.member_no);
+        cJSON_AddNumberToObject(o,"tab",int(v.tab));cJSON_AddStringToObject(o,"m",v.member_no);cJSON_AddStringToObject(o,"d",v.device_id);
         auto* pois=cJSON_AddArrayToObject(o,"p");
         for(unsigned i=0;i<v.poi_count;++i){const auto& r=v.pois[i];auto* a=cJSON_CreateObject();
             cJSON_AddStringToObject(a,"i",r.id);cJSON_AddStringToObject(a,"n",r.name);cJSON_AddStringToObject(a,"c",r.city);
@@ -1698,6 +1698,8 @@ void NativeServices::attractions(){
     uint8_t raw[6]{};esp_read_mac(raw,ESP_MAC_WIFI_STA);
     char deviceId[24]{};snprintf(deviceId,sizeof(deviceId),"%02x:%02x:%02x:%02x:%02x:%02x",raw[0],raw[1],raw[2],raw[3],raw[4],raw[5]);
     const char* headers[]{"Device-Id",deviceId,nullptr};
+    // 对外展示用无冒号大写 MAC（12 位）：用户一眼认出是哪块硬件，无需记会员号。
+    snprintf(page_.attractions.device_id,sizeof(page_.attractions.device_id),"%02X%02X%02X%02X%02X%02X",raw[0],raw[1],raw[2],raw[3],raw[4],raw[5]);
     const char* op=current_.operation;
     char url[256]{},post[128]{};
     const bool searching=!strncmp(op,"search:",7);
