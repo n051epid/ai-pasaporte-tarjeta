@@ -1697,7 +1697,9 @@ void NativeServices::attractions(){
     publish(current_,"正在连接景点服务","loading");
     uint8_t raw[6]{};esp_read_mac(raw,ESP_MAC_WIFI_STA);
     char deviceId[24]{};snprintf(deviceId,sizeof(deviceId),"%02x:%02x:%02x:%02x:%02x:%02x",raw[0],raw[1],raw[2],raw[3],raw[4],raw[5]);
-    const char* headers[]{"Device-Id",deviceId,nullptr};
+    // MAC 只是身份/展示，后端鉴权靠固件 NVS 里的 64 位 api_token（Bearer）。只公开 MAC 不会被人冒充。
+    char bearer[80]{};snprintf(bearer,sizeof(bearer),"Bearer %s",board::apiToken());
+    const char* headers[]{"Device-Id",deviceId,"Authorization",bearer,nullptr};
     // 对外展示用无冒号大写 MAC（12 位）：用户一眼认出是哪块硬件，无需记会员号。
     snprintf(page_.attractions.device_id,sizeof(page_.attractions.device_id),"%02X%02X%02X%02X%02X%02X",raw[0],raw[1],raw[2],raw[3],raw[4],raw[5]);
     const char* op=current_.operation;
