@@ -121,7 +121,9 @@ void NativeServices::publish(const Job& job,const char* state,const char* phase,
         for(unsigned i=0;i<v.count;++i){const auto& r=v.rows[i];auto* a=cJSON_CreateObject();cJSON_AddStringToObject(a,"cs",r.callsign);cJSON_AddStringToObject(a,"t",r.type);
             cJSON_AddStringToObject(a,"sq",r.squawk);cJSON_AddNumberToObject(a,"a",r.alt_m);cJSON_AddNumberToObject(a,"s",r.speed_kmh);cJSON_AddNumberToObject(a,"d",r.dist_km);cJSON_AddNumberToObject(a,"b",r.bearing);
             cJSON_AddNumberToObject(a,"g",r.ground?1:0);cJSON_AddNumberToObject(a,"st",int(r.status));cJSON_AddItemToArray(list,a);}}
-    if(job.app==App::Attractions){const auto& v=page_.attractions;auto* o=cJSON_AddObjectToObject(j.value,"attractions");
+    // 与其它页面一致：只在 ready 快照附带完整景点/卡片数组。loading/error 中间消息只发状态文本，
+    // 避免每条消息都携带固定的 8 景点 + 8 卡数据；消息大小因此恒定，不随打卡数增长。
+    if(job.app==App::Attractions&&!strcmp(phase,"ready")){const auto& v=page_.attractions;auto* o=cJSON_AddObjectToObject(j.value,"attractions");
         cJSON_AddNumberToObject(o,"tab",int(v.tab));cJSON_AddStringToObject(o,"m",v.member_no);cJSON_AddStringToObject(o,"d",v.device_id);
         auto* pois=cJSON_AddArrayToObject(o,"p");
         for(unsigned i=0;i<v.poi_count;++i){const auto& r=v.pois[i];auto* a=cJSON_CreateObject();
@@ -1744,9 +1746,11 @@ void NativeServices::attractions(){
     const bool checkingPoi=!strncmp(current_.operation,"checkinpoi:",11);
     const bool checking=checkingPoi||!strncmp(current_.operation,"checkin:",8);
     const bool opening=!strncmp(current_.operation,"open:",5);
-    // 景点确认先建卡才知道是否已打卡：开头用中性文案，确定后再切到"打卡"或"打开卡"文案。
-    // 打卡要写库并渲染纪念卡，打开卡片也要下载 150KB 全屏图：都给全屏加载明确的文案。
-    publish(current_,opening?"正在加载纪念卡…":checkingPoi?"正在连接景点服务…":checking?"正在打卡·生成纪念卡…":"正在连接景点服务","loading");
+    // 景点确认先建卡才知道是否已打卡：建卡结果出来后会直接切到"打卡"或"打开卡"文案。
+    // checkinpoi 开头不再发"正在连接景点服务"中转提示——建卡很快，紧接着就是真正的操作文案，
+    // 避免打卡/开卡前先闪一次连接提示。进入/刷新列表(默认分支)仍保留"正在连接景点服务"。
+    if(!checkingPoi)
+        publish(current_,opening?"正在加载纪念卡…":checking?"正在打卡·生成纪念卡…":"正在连接景点服务","loading");
     uint8_t raw[6]{};esp_read_mac(raw,ESP_MAC_WIFI_STA);
     char deviceId[24]{};snprintf(deviceId,sizeof(deviceId),"%02x:%02x:%02x:%02x:%02x:%02x",raw[0],raw[1],raw[2],raw[3],raw[4],raw[5]);
     // MAC 只是身份/展示，后端鉴权靠固件 NVS 里的 64 位 api_token（Bearer）。只公开 MAC 不会被人冒充。

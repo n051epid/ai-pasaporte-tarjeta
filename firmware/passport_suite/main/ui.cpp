@@ -1309,7 +1309,7 @@ void renderAttractions(const Model& m){
 
 // 打卡成功后全屏显示纪念卡：240×320 RGB565，与身份牌照片同一显示路径。
 // 覆盖在 lv_layer_top，独立于页面切换；任意键关闭。
-lv_obj_t *cardPhotoRoot{nullptr},*cardPhotoImg{nullptr},*cardPhotoHint{nullptr};
+lv_obj_t *cardPhotoRoot{nullptr},*cardPhotoImg{nullptr};
 void ensureCardPhotoUI(){
     if(cardPhotoRoot)return;
     lv_obj_t* layer=lv_layer_top();
@@ -1322,9 +1322,6 @@ void ensureCardPhotoUI(){
     cardPhotoImg=lv_image_create(cardPhotoRoot);
     lv_obj_set_size(cardPhotoImg,240,320);
     lv_obj_set_pos(cardPhotoImg,0,0);        // 240×320 原始尺寸，1:1 全屏，无需缩放
-    cardPhotoHint=label(cardPhotoRoot,0,300,240,LV_FONT_DEFAULT,0xb9975b);
-    setLabel(cardPhotoHint,"任意键关闭（含确认键）");setTextAlign(cardPhotoHint,LV_TEXT_ALIGN_CENTER,0);
-    lv_obj_set_style_bg_opa(cardPhotoHint,LV_OPA_60,0);
     lv_obj_add_flag(cardPhotoRoot,LV_OBJ_FLAG_HIDDEN);
 }
 void renderCardPhoto(){
@@ -3262,7 +3259,8 @@ void renderConnection(const Runtime& runtime){
     // Once its list is shown, media reports loading and errors on its own status line.
     // A XiaoZhi activation code ("验证码 123456") covers any page, also one that keeps its content, with how to bind.
     const bool code=model.live&&app!=App::Home&&app!=App::Menu&&strstr(model.liveState,"验证码 ");
-    const bool connecting=pairing||code||(model.live&&app!=App::Home&&app!=App::Focus&&app!=App::Settings&&app!=App::Menu&&app!=App::Words&&!(app==App::Radio&&model.mediaCount)&&!keepsContent(app,model)&&model.livePhase!=LivePhase::Ready);
+    // 景点页有自己的全屏遮罩 atrLoadingRoot：这里必须排除，否则加载时会与它叠成两层转圈。
+    const bool connecting=app!=App::Attractions&&(pairing||code||(model.live&&app!=App::Home&&app!=App::Focus&&app!=App::Settings&&app!=App::Menu&&app!=App::Words&&!(app==App::Radio&&model.mediaCount)&&!keepsContent(app,model)&&model.livePhase!=LivePhase::Ready));
     visible(connectionRoot,connecting);
     if(!connecting)return;
     const bool error=!pairing&&model.livePhase==LivePhase::Error;setLabel(connectionTitle,pairing?"电脑配对":profile(app).title);
@@ -3465,7 +3463,7 @@ void uiInit() {
     // 它们是懒加载全局对象（ensure* 里 if(root)return），这里必须一并清空，
     // 否则切页重建后仍指向已释放对象，renderCardPhoto/renderAtrLoading 刷新时
     // lv_obj_get_display() 返回 NULL，触发 LV_ASSERT_NULL(disp) 崩溃重启。
-    cardPhotoRoot=cardPhotoImg=cardPhotoHint=nullptr;
+    cardPhotoRoot=cardPhotoImg=nullptr;
     atrLoadingRoot=atrLoadingSpinner=atrLoadingText=nullptr;
     const bool compact=voiceChat(guiApp);
     display = lv_display_create(240, 320);

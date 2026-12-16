@@ -6,6 +6,7 @@
 #include "board.hpp"
 #include "native_services.hpp"
 #include "voice_add.hpp"
+#include "card_photo.hpp"
 #endif
 #include <algorithm>
 #include <cstdio>
@@ -111,8 +112,8 @@ esp_err_t LiveServices::snapshot(httpd_req_t* request) {
 }
 bool LiveServices::snapshotJson(char* output,size_t size){
     // Return the current local timer and service acknowledgement state.
-    snprintf(output,size,"{\"focus_remaining\":%llu,\"focus_running\":%s,\"focus_finished\":%s,\"focus_phase\":%u,\"focus_rounds\":%u,\"focus_duration\":%u,\"clock_valid\":%s,\"control_id\":%u,\"control_result\":%u,\"clock_epoch\":%lld,\"last_applied_request\":%u,\"responses_applied\":%u,\"stale_rejected\":%u,\"notifications_received\":%u,\"live_phase\":%u,\"encoder_result\":%d,\"encoder_free\":%u}",
-        focusRemaining_.load(),focusRunning_?"true":"false",focusFinished_?"true":"false",focusPhase_.load(),focusRounds_.load(),focusDuration_.load(),clockValid_?"true":"false",controlId_.load(),controlResult_.load(),static_cast<long long>(time(nullptr)),acceptedId_.load(),receivedCount_.load(),staleCount_.load(),noticeCount_.load(),phase_.load(),audio_.encoderResult.load(),audio_.encoderFree.load());
+    snprintf(output,size,"{\"focus_remaining\":%llu,\"focus_running\":%s,\"focus_finished\":%s,\"focus_phase\":%u,\"focus_rounds\":%u,\"focus_duration\":%u,\"clock_valid\":%s,\"control_id\":%u,\"control_result\":%u,\"clock_epoch\":%lld,\"last_applied_request\":%u,\"responses_applied\":%u,\"stale_rejected\":%u,\"native_dropped\":%u,\"notifications_received\":%u,\"live_phase\":%u,\"encoder_result\":%d,\"encoder_free\":%u}",
+        focusRemaining_.load(),focusRunning_?"true":"false",focusFinished_?"true":"false",focusPhase_.load(),focusRounds_.load(),focusDuration_.load(),clockValid_?"true":"false",controlId_.load(),controlResult_.load(),static_cast<long long>(time(nullptr)),acceptedId_.load(),receivedCount_.load(),staleCount_.load(),nativeDropped_.load(),noticeCount_.load(),phase_.load(),audio_.encoderResult.load(),audio_.encoderFree.load());
 #ifdef PASSPORT_DEVICE
     if(native_&&runtime_.active()!=App::Settings){char native[1200];native_->snapshot(native,sizeof(native));const size_t used=strlen(output);snprintf(output+used-1,size-used+1,",\"native\":%s}",native);}
 #endif
@@ -252,6 +253,9 @@ void LiveServices::request(const char* operation) {
     // 语音笔记's task (and 状态牌's) reads every Confirm itself, in order; a deferred one would start or stop listening late.
     if(pending_&&!keepsListening(runtime_.active())&&!speaksOnce(runtime_.active())&&!voiceJob_&&(!strcmp(operation,"toggle")||!strcmp(operation,"next")||!strcmp(operation,"prev"))) { copy(deferred_,operation);return; }
     pending_=++requestId_; pendingGeneration_=runtime_.generation();
+    // 景点页每次请求（含长按切 tab 的 nearby/me）都重置加载起点，
+    // 让下面的景点页超时兜底从本次请求算起，不被上一次的旧时间戳误触发。
+    if(runtime_.active()==App::Attractions)loadingAt_=esp_timer_get_time()/1000000;
     const bool voice=!strcmp(operation,"speak")||!strcmp(operation,"locate");
     if(voice)voiceJob_=pending_;
 #ifdef PASSPORT_DEVICE
@@ -342,6 +346,22 @@ int LiveServices::control(void* value) {
     }
     return 1;
 }
+void LiveServices::attractionsConfirmRelease() {
+    // 景点页确认键单击松手瞬间就给反馈：既有选中项、又没在全屏展示纪念卡时，立即进入 Loading。
+    // renderAtrLoading 当帧盖上遮罩并显示最终文案，消除「松手→150ms 双击判定→打卡」的空窗。
+    // 真正的打卡/开卡请求仍由判定结束后的 Confirm 在 action() 里发出；双击进语音会切页，
+    // renderAtrLoading 因 active()!=Attractions 自动隐藏遮罩，无需在此撤销。
+    if(runtime_.active()!=App::Attractions)return;
+#ifdef PASSPORT_DEVICE
+    if(card_photo::showing())return;  // 全屏卡显示时，确认键用于关卡片，不触发打卡遮罩
+#endif
+    if(runtime_.model.cardPhotoDismissed)return;
+    auto& m=runtime_.model;const auto& v=m.page.attractions;
+    const bool nearby=v.tab==attractions::Tab::Nearby;
+    if(nearby?(!v.poi_count):(!v.card_count))return;
+    m.livePhase=LivePhase::Loading;
+    copy(m.liveState,nearby?"正在打卡·生成纪念卡…":"正在加载纪念卡…");
+}
 void LiveServices::action(Key key) {
     // 纪念卡全屏刚被任意键关闭（Runtime::key 置位）：本次按键已被"返回卡片"消费，
     // 不能再触发景点打卡/打开卡或其它联网动作。消费一次后立即清除。
@@ -411,10 +431,14 @@ void LiveServices::action(Key key) {
     if(key==Key::Confirm&&active==App::Daily) { request("say"); return; }
     // 景点卡牌: 附近景点按确认=打卡并生成纪念卡；我的卡牌按确认=从服务器打开已生成卡。
     if(key==Key::Confirm&&active==App::Attractions){
-        const auto& v=runtime_.model.page.attractions;
+        auto& m=runtime_.model;const auto& v=m.page.attractions;
         char op[64];
         if(v.tab==attractions::Tab::Nearby){ if(!v.poi_count) return; snprintf(op,sizeof(op),"checkinpoi:%s",v.pois[v.poi_index].id); }
         else { if(!v.card_count) return; snprintf(op,sizeof(op),"open:%lu",(unsigned long)v.cards[v.card_index].id); }
+        // 本地立即进入 Loading 并给出最终文案：全屏遮罩当帧覆盖，不必等 native 的建卡/下载消息，
+        // 消除按确认后到遮罩出现之间的空窗（那段时间顶部会先暗一下）。native 后续消息会覆盖同一文案。
+        m.livePhase=LivePhase::Loading;
+        copy(m.liveState,v.tab==attractions::Tab::Nearby?"正在打卡·生成纪念卡…":"正在加载纪念卡…");
         request(op); return;
     }
     // Confirm on the list opens the player (tick asks for the program); in the player it plays or pauses.
@@ -1007,6 +1031,11 @@ bool LiveServices::tick(uint64_t now) {
         if(model.livePhase==LivePhase::Loading&&now>loadingAt_+20){model.livePhase=LivePhase::Error;copy(model.liveState,hint?hint:"电脑助手响应超时");}
         if(model.livePhase==LivePhase::Error&&hint)copy(model.liveState,hint);
     }
+    // 景点页联网超时兜底：结果若被 generation/request 守卫丢弃，livePhase 会永久停在 Loading、
+    // 遮罩不消失、上/下键也被 pending 状态机挡住。这里超时后转 Error，用户按确认即可重试。
+    if(active==App::Attractions&&model.live&&model.livePhase==LivePhase::Loading&&loadingAt_&&now>loadingAt_+25){
+        model.livePhase=LivePhase::Error;copy(model.liveState,"景点服务响应超时，请重试");pending_=0;dirty=true;
+    }
     hostWasMissing_=hostMissing;
 #ifdef PASSPORT_DEVICE
     // 每次联网（WiFi / USB PPP link-up）后用出口 IP 静默刷新所在城市与经纬度；受 ip_location 开关控制。
@@ -1082,7 +1111,7 @@ bool LiveServices::tick(uint64_t now) {
     return dirty;
 }
 bool LiveServices::enqueueNative(const char* json){
-    if(strlen(json)>=sizeof(Message::json)){return false;}
+    if(strlen(json)>=sizeof(Message::json)){++nativeDropped_;return false;}
     Message message{};
     strcpy(message.json,json);message.native=true;
 #ifdef PASSPORT_DEVICE

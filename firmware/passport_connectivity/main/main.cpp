@@ -795,6 +795,8 @@ int execute(const char* name) {
         restoreBleAfterAudio=true; puts("BLE_PAUSED_FOR_AUDIO");
     }
     if (!strcmp(name,"wake")) {runtime.wake(now);return 0;}
+    // 确认键单击松手瞬间：景点页立即盖加载遮罩（真正打卡请求仍在双击判定结束后的 ok 里发）。
+    if (!strcmp(name,"ok_release")) { live.attractionsConfirmRelease(); return 0; }
     // 高铁查询: "train:G7 明天" from the computer asks for a train as if it were said.
     if (!strncmp(name,"train:",6)) {runtime.wake(now);if(previous!=App::Train)runtime.switchTo(App::Train);return runtime.addTrain(name+6)?0:-9;}
     // The radio reuses the long Up/Down presses (otherwise hotspot / settings shortcuts): long Up opens 选台

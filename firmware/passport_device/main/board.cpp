@@ -338,6 +338,7 @@ const char *key() {
         case ButtonEvent::AccessPoint: return "ap_on";
         case ButtonEvent::Settings: return "settings";
         case ButtonEvent::Voice: return "voice";
+        case ButtonEvent::ConfirmRelease: return "ok_release";
         default: break;
         }
     }

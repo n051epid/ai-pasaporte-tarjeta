@@ -2,7 +2,7 @@
 #include <cstdint>
 
 namespace passport::board {
-enum class ButtonEvent : uint8_t { None, Up, Down, Confirm, Back, Wake, AccessPoint, Settings, Voice };
+enum class ButtonEvent : uint8_t { None, Up, Down, Confirm, Back, Wake, AccessPoint, Settings, Voice, ConfirmRelease };
 
 class ButtonInput {
     int candidate_{-1}, stable_{-1};
@@ -21,26 +21,30 @@ class ButtonInput {
         if (current != stable_) {
             const int previous = stable_;
             stable_ = current;
-            if (current >= 0) {
-                pressedAt_ = now;
-                sent_ = false;
-                if (!suppressed_ && !(context & Awake)) {
-                    sent_ = suppressed_ = true;
-                    return ButtonEvent::Wake;
-                }
-                if (confirmAt_ && !suppressed_) {
-                    const bool twice = current == 2 && now - confirmAt_ < DoubleMs;
-                    confirmAt_ = 0;
-                    // A double Confirm: 语音指令, and neither press acts as Confirm.
-                    if (twice) { sent_ = true; return ButtonEvent::Voice; }
-                    // Another key: the held-back Confirm goes first.
-                    return ButtonEvent::Confirm;
-                }
-            } else {
+        if (current >= 0) {
+            pressedAt_ = now;
+            sent_ = false;
+            if (!suppressed_ && !(context & Awake)) {
+                sent_ = suppressed_ = true;
+                return ButtonEvent::Wake;
+            }
+            if (confirmAt_ && !suppressed_) {
+                const bool twice = current == 2 && now - confirmAt_ < DoubleMs;
+                confirmAt_ = 0;
+                // A double Confirm: 语音指令, and neither press acts as Confirm.
+                if (twice) { sent_ = true; return ButtonEvent::Voice; }
+                // Another key: the held-back Confirm goes first.
+                return ButtonEvent::Confirm;
+            }
+        } else {
                 const bool click = previous >= 0 && !suppressed_ && !sent_;
                 suppressed_ = false;
                 if (click) {
-                    if (previous == 2) { confirmAt_ = now; return ButtonEvent::None; }
+                    // 确认键单击松手：立即上报提示让景点页当帧盖遮罩，同时照常记录 confirmAt_
+                    // 供 150ms 双击判定使用（双击第二击会改判为 Voice）。长按已置 sent_=true
+                    // 不走 click，双击第二击同样 sent_=true，故二者都不会误触发。
+                    // 真正的打卡请求仍由判定结束后的 ButtonEvent::Confirm 发出。
+                    if (previous == 2) { confirmAt_ = now; return ButtonEvent::ConfirmRelease; }
                     return previous == 0 ? ButtonEvent::Up : ButtonEvent::Down;
                 }
             }

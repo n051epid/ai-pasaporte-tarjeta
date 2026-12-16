@@ -226,6 +226,31 @@ python -m esptool --chip esp32c3 -p "$PORT" -b 460800 \
 
 只有唤醒词模型变化时才需要重写 `0x670000 srmodels.bin`。
 
+> **严禁烧毁工程：真机只认 `passport_device.bin`。**
+> 仓库里有两个 ESP-IDF 工程：`firmware/passport_device/`（真机固件）和
+> `firmware/passport_suite/`（PC 模拟器/测试工程，无 `PASSPORT_DEVICE` 宏，
+> 不含硬件按键与打卡分区路径）。曾因误把 `passport_suite.bin` 烧进真机，导致
+> 开机后按键无响应。
+> - 编译必须带 `device` 参数：`bash scripts/build_passport_suite.sh device`；
+>   不带参数默认构建的是模拟器工程。
+> - 烧录前确认三件事：(1) 产物路径是 `firmware/passport_device/build/passport_device.bin`；
+>   (2) `strings passport_device.bin | grep -c 'PASSPORT_DEVICE 标记'` 无法直接看到宏，
+>   改用二进制里的真机特征串校验（见下）；(3) 应用区从 `0x10000` 起写，不是 `0x20000`。
+> - 快速辨伪：`passport_device.bin` 约 3.6 MB、`flash_args` 写 `0x10000`；
+>   `passport_suite.bin` 约 2.4 MB、写 `0x20000`。两者体积和偏移都不一样。
+> - 一旦烧错，重新编译设备工程并按 4.3 写回 `0x10000` 即可恢复，NVS/身份数据不受影响。
+> - **彻底清理（烧错 suite 后建议做一次）**：suite 分区表在 `0xf000` 放了 otadata、
+>   应用写在 `0x20000`；而 device 分区表 `0xf000` 是 phy_init、应用从 `0x10000` 起。
+>   仅写回 `0x10000` 会留下 otadata 残留。完整清理顺序：
+>   (1) 先备份三块身份区 `0x9000/0x6000`（legacy_nvs）、`0x410000/0x4000`（cardid）、
+>   `0x620000/0x10000`（nvs）；
+>   (2) `esptool ... erase-region 0xf000 0x2000` 擦掉 otadata 残留；
+>   (3) 按 4.2 重写 `0x0` bootloader、`0x8000` 分区表、`0x10000` 应用；
+>   (4) 回读应用区逐字节校验，并比对三块身份区未变（`0x620000` 的 nvs 在重启后
+>   会有运行时条目写入，属正常）。
+>   注意 esptool 5.x 要求 `--flash-mode/--flash-size/--flash-freq` 放在 `write-flash`
+>   子命令**之后**，写成全局选项会报 `No such option '--flash-mode'`。
+
 建议回读校验，确认写入内容与本地固件逐字节一致：
 
 ```bash

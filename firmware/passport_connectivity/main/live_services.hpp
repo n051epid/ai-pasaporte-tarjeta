@@ -10,7 +10,10 @@ class NativeServices;
 #endif
 // Main task owns all business state. HTTP callbacks only enqueue bounded input.
 class LiveServices {
-    struct Message { char json[2048];bool native{}; };
+    // 消息上限固定，不随打卡数增长：景点数据是定长结构（kMaxPois=8、kMaxCards=8），且完整数组
+    // 只在 ready 快照附带，loading/error 只发状态文本。最坏序列化约 2.6 KB，4096 有充足余量，不再加大。
+    // 万一超限，enqueueNative 递增 nativeDropped_（snapshotJson 可见），不再静默丢弃。
+    struct Message { char json[4096];bool native{}; };
     struct View{char state[48]{},value[64]{},connection[64]{},lines[4][160]{};bool computer{},bridge{};} view_;
     StaticSemaphore_t viewStorage_{};SemaphoreHandle_t viewMutex_{};
     Runtime& runtime_;
@@ -27,7 +30,7 @@ class LiveServices {
     unsigned lastSpeechTurn_{};
     App observed_{App::Count};
     std::atomic<unsigned> controlId_{}, controlResult_{};
-    std::atomic<unsigned> receivedCount_{}, acceptedId_{}, staleCount_{}, noticeCount_{};
+    std::atomic<unsigned> receivedCount_{}, acceptedId_{}, staleCount_{}, noticeCount_{}, nativeDropped_{};
     std::atomic<uint64_t> focusRemaining_{};
     std::atomic<unsigned> focusPhase_{},focusRounds_{},focusDuration_{1500};
     std::atomic<bool> clockValid_{}, focusRunning_{}, focusFinished_{};
@@ -71,6 +74,9 @@ public:
     void init(httpd_handle_t server);
     bool tick(uint64_t now);
     void action(Key key);
+    // 景点页确认键「单击松手」立即盖加载遮罩并写最终文案，不必等 150ms 双击判定；
+    // 真正的打卡/开卡请求仍在判定结束后的 Confirm 里发。长按返回、双击进语音都不触发。
+    void attractionsConfirmRelease();
     void refresh() { request("enter"); }
     // A long Up starts speaking: 随机转盘's mode or options, a 倒数日 event, a currency (汇率), a security (自选股);
     // Confirm then ends it, as on 状态牌.
