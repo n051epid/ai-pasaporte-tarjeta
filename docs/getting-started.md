@@ -29,6 +29,43 @@ AI Passport 是一块 ESP32-C3 AI 身份卡：8 MB Flash、无 PSRAM、240×320 
 
 ## 2. 快速开始
 
+### 2.1 构建本地编译开发环境
+
+新用户（或 AI 编程 Agent）拉到代码后，第一步是准备本地编译环境。建议先读官方教程 [用 AI Agent 创造专属玩法](https://ai-passport.folotoy.cn/guides/create-a-play-with-agent/)：它完整演示了「明确需求 → Agent 在完整项目里开发 → 构建 → 刷机到真机验证」的工作流，很适合让 Agent 理解该怎么接手这个项目。
+
+> 那份教程面向 FoloToy 原项目（`gitee.com/FoloToy/ai-passport`）；本仓库是 SoloWorks 独立分支，**工具版本和构建入口以本文为准**。教程里的玩法开发流程和刷机验证方法可以直接参考。
+
+需要安装的东西：
+
+| 依赖 | 版本 / 说明 | 获取方式 |
+| --- | --- | --- |
+| Git | 任意较新版本 | 系统包管理器或 `git-scm.com` |
+| ESP-IDF | **v6.1**（含 Python 3.12 虚拟环境与 RISC-V 工具链 `esp-15.2.0`） | [Espressif 官方安装指南](https://docs.espressif.com/projects/esp-idf/zh_CN/stable/esp32c3/get-started/index.html)，装完记下 `esp-idf/export.sh` 路径 |
+| Python 3 + Pillow | 仅修改界面汉字/图标、需要重新生成字体时安装 | `pip install pillow` |
+| USB 串口驱动 | 刷机用，按板载芯片安装 CH340 / CP210x 驱动 | 视硬件而定 |
+| 浏览器串口权限 | 用网页刷机工具时需要 | [本地玩法安装工具](https://ai-passport.folotoy.cn/tools/web-flasher/) |
+
+LVGL 9.5.0、cJSON、音频编解码等组件由 `scripts/fetch_deps.sh` 在首次构建时按固定 SHA-256 自动下载到 `deps/`，**无需手动安装**。
+
+验证环境是否就绪：
+
+```bash
+. <你的 esp-idf 路径>/export.sh            # 加载 IDF 环境
+idf.py --version                           # 应显示 ESP-IDF v6.1
+python3 -c "import PIL; print('Pillow OK')"  # 可选，改字体时才需要
+```
+
+如果让 AI Agent 来准备环境并开发，可把下面这段提示词发给他（已改成指向本独立仓库；原版见上面那份教程第 4 步）：
+
+```text
+请基于本仓库（SoloWorks 独立分支，https://github.com/n051epid/ai-pasaporte-tarjeta）开发；本地已有项目则复用。
+先读 AGENTS.md 和 docs/getting-started.md，按需查阅相关文档、硬件接口及示例，自行准备环境并安装项目要求的 Skill（工作流参考 https://ai-passport.folotoy.cn/guides/create-a-play-with-agent/）。
+保留已有修改，新建分支开发。中文界面检查字体覆盖。关键需求不明确时询问，其余自主完成。
+运行构建脚本验证，交付可从 0x0 刷写的合并固件（merged_flash.bin），说明测试结果与未验证项。完成后主动询问是否刷机测试，未经确认不烧录。
+```
+
+### 2.2 拉取代码并编译
+
 ```bash
 git clone https://github.com/n051epid/ai-pasaporte-tarjeta.git
 cd ai-pasaporte-tarjeta
