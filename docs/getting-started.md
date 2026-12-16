@@ -2,7 +2,7 @@
 
 这份文档面向第一次拿到本仓库的开发者，重点说明**编译、烧录、配置**，以及两个重点应用——**黑鸽语音**和**景点**。本仓库从 `KevinCJM/ai-passport-all-in-one` 0.5.48 起步，但已独立开发，不再跟踪原仓库；后续所有说明以本仓库为准。
 
-默认分支是 `local/device-ui`。
+主线分支是 `master`（独立项目的代码主线）。日常开发提交到私有仓库（自建 selfhost），仅在明确同步时才更新线上 GitHub 的 `master`。
 
 ## 1. 这是什么
 
@@ -11,7 +11,7 @@ AI Passport 是一块 ESP32-C3 AI 身份卡：8 MB Flash、无 PSRAM、240×320 
 本仓库里的功能正在拆成**可按需安装/裁剪的独立 App**，目前重点打磨两个，见[第 6 节](#6-两个重点应用)：
 
 - **黑鸽语音**：把实时语音对话接到你自己的服务器，支持自建后端与「执行电脑命令需确认」的设备审批。
-- **景点**：附近景点打卡、生成并全屏展示一张可收藏的纪念卡，是「可插拔 App」的完整样板，也能单独编译成更小的固件。
+- **景点**：附近景点打卡、生成并全屏展示一张可收藏的纪念卡，是「可插拔 App」的完整样板。
 
 两者都不只是菜单页面，而是各有自己的后端、鉴权和完整链路。
 
@@ -32,7 +32,7 @@ AI Passport 是一块 ESP32-C3 AI 身份卡：8 MB Flash、无 PSRAM、240×320 
 ```bash
 git clone https://github.com/n051epid/ai-pasaporte-tarjeta.git
 cd ai-pasaporte-tarjeta
-git checkout local/device-ui
+git checkout master
 ```
 
 需要 ESP-IDF v6.1，目标芯片为 `esp32c3`。先加载 IDF 环境：

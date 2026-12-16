@@ -107,6 +107,6 @@ python -m esptool --chip esp32c3 -p <你的串口> -b 460800 \
 
 ## 状态
 
-- 固件分支：`feat/attractions`（已上线 GitHub 与自建服务器）
+- 固件分支：主线 `master`（日常提交在自建 selfhost，按需同步到 GitHub 的 `master`）
 - 后端：已部署并验证（建卡 → 打卡 → 拉全屏图全链路 200）
 - 编译：ESP-IDF 6.1 设备固件通过；已在真机烧录验证
