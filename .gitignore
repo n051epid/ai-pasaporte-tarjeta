@@ -18,3 +18,8 @@ __pycache__/
 .venv/
 .codegraph/
 build-en/
+# 固件本地构建产物与烧录前备份（体积大、含本机配置，不入库）
+firmware/*/build*/
+firmware/*/backup-*.bin
+firmware/*/sdkconfig.bak*
+scripts/push_n051epid.sh

@@ -1,0 +1,6 @@
+# Copy to github_token (same folder) and put ONLY the raw token on one line.
+# Example:
+# ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+#
+#   cp .secrets/github_token.example .secrets/github_token
+#   # edit .secrets/github_token — one line, token only, no quotes
