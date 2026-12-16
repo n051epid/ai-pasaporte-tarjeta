@@ -16,16 +16,18 @@
 
 设计原则：**读写分离**。写入（打卡建卡）继续走固件鉴权接口；分享（读取单张卡）是公开的、只读的、靠不可猜测的 token 保护。
 
-## 背景：网页端与固件端的身份差异（2026-12-16 实测）
+## 背景：网页打卡已关闭，只保留固件打卡（2026-12-16）
 
-同一台后端上有两套接口，行为不一致：
+后端历史上同时存在两套打卡接口，网页那套无鉴权、不区分用户（靠签名 token 认访客，每个浏览器一个会员号），存在串卡风险。现已决定**网页打卡不做、不暴露给用户**，全部走硬件（固件）打卡。
 
-| 入口 | 路径前缀 | 鉴权 | 身份 | 实测 |
-| --- | --- | --- | --- | --- |
-| 胸牌固件 | `/api/badge/attractions/*` | `Device-Id` + Bearer token + TOFU | 每设备独立 | 匿名请求返回 422，要求 `Device-Id` ✅ |
-| 网页 `/attractions` | `/api/attractions/*` | **无** | **全局单一身份** | 匿名 `/me` 返回固定 `member_no=443904399530` ⚠️ |
+| 入口 | 路径前缀 | 状态 | 鉴权 |
+| --- | --- | --- | --- |
+| 胸牌固件 | `/api/badge/attractions/*` | ✅ 保留，唯一打卡入口 | `Device-Id` + Bearer token + TOFU，每设备独立 |
+| 网页 `/attractions` + `/api/attractions/*` | — | ⛔ 已关闭（对外 404） | — |
 
-网页版不区分用户，任何人打开看到的都是同一个身份和同一批卡牌。本方案用"每张卡自带不记名链接"取代它作为分享入口；固件打卡链路不变。
+关闭方式：`admin/app.py` 中间件 `web_attractions_gate` 按环境变量 `WEB_ATTRACTIONS_ENABLED` 拦截（默认 `0`，关闭），页面 `/attractions` 与全部 `/api/attractions/*` 返回 404；首页「景点卡牌」入口链接已移除。固件与分享路径不在拦截范围内。将来若要恢复，设 `WEB_ATTRACTIONS_ENABLED=1` 重启即可。
+
+冒烟验证（内外网一致）：网页入口 404、首页 200、固件接口匿名 422、分享 `/c/{token}` 与 `/image.png` 200。
 
 ## 方案（已实施）
 
@@ -103,10 +105,10 @@ ALTER TABLE attraction_cards ADD COLUMN share_token TEXT UNIQUE;
 - 启动时 `_migrate_share_token()` 幂等加列并回填存量卡；`_attraction_card_payload()` 对新卡/老卡在首次取用时自愈补发 token。
 - 当前未加 `revoked` 字段（需要撤回时再补）。
 
-### 6. 与现有网页 `/attractions` 的关系
+### 6. 与网页打卡的关系
 
-- 那个全局身份、无鉴权的页面不作为"我的卡"主入口（不区分用户会串卡）；本方案不依赖它。
-- 固件打卡链路完全不变，继续用 `/api/badge/attractions/*`。
+- 网页打卡已整体关闭（见「背景」），本方案不依赖它。
+- 唯一打卡入口是固件 `/api/badge/attractions/*`；分享 `/c/{token}` 只读，不产生打卡。
 
 ## 安全小结
 
