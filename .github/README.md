@@ -24,7 +24,7 @@
 菜单里的每个功能都在拆成可单独理解、按需安装的独立 App。目前重点打磨两个——一个负责「说话」，一个负责「打卡留念」：
 
 - **黑鸽语音** — 实时语音对话，OTA / 绑定和对话后端都走你自己的服务，支持「执行电脑命令需确认」的设备审批。适合想自建语音后端的开发者。自建步骤（域名反代、OTA URL 配置、后台部署、ASR）见 [黑鸽语音：功能与自建](../deploy/xiaozhi/README.md)，新用户速览见 [使用说明 · 黑鸽语音](../docs/getting-started.md#61-黑鸽语音)。
-- **[景点（Attractions）](../docs/attractions-app.md)** — 附近景点、语音搜索、打卡、我的卡牌与 240×320 全屏纪念卡；logo 为天坛祈年殿。自带独立后端和 MAC + token 鉴权，是「可插拔 App」的第一个完整样板。`PASSPORT_APP_SET=attractions` 可编译只含景点和系统设置的独立固件，并通过精简字体、no-op 音频模块和排除对讲机代码把体积减少约 17%。详见 [新用户使用说明](../docs/getting-started.md#62-景点)。
+- **[景点（Attractions）](../docs/attractions-app.md)** — 附近景点、语音搜索、打卡、我的卡牌与 240×320 全屏纪念卡；logo 为天坛祈年殿。自带独立后端和 MAC + token 鉴权，是「可插拔 App」的第一个完整样板。每个 App 都是编译期开关，`PASSPORT_APP_SET=custom` 配一份清单就能挑要装哪些 App（默认清单已含景点）。详见 [新用户使用说明](../docs/getting-started.md#62-景点)。
 
 
 ## 0.5.49 更新：English 界面，收音机选台

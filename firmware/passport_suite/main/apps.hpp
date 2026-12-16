@@ -12,29 +12,26 @@ inline constexpr uint8_t kSettingsRows = 9;
 // all-ones so host builds/simulators keep the full catalogue.
 //   config/apps/*.txt + scripts/passport_app_config.py generate the mask from a simple
 //   "<EnumName>=on|off" list; see docs/getting-started.md §3.
-// Source-level trims are independent of the mask:
+// Source-level trims are independent of the mask; all default to 0 (nothing trimmed).
+// The custom build can enable any of them via CMake -D...:
 //   PASSPORT_LITE_FONT   - GB2312 level-1 UI font (smaller, no IPA for 背单词)
-//   PASSPORT_STUB_AUDIO  - no-op AudioPipe (only the audio-free 景点 build uses it)
+//   PASSPORT_STUB_AUDIO  - no-op AudioPipe (only for an audio-free build)
 //   PASSPORT_NO_WALKIE   - drop the walkie-talkie Opus path
-//   PASSPORT_SINGLE_PAGE - collapse the menu to one page (景点 opens on boot)
-// They default from PASSPORT_APPS_ONLY_ATTRACTIONS so the old single-app build is unchanged.
+//   PASSPORT_SINGLE_PAGE - collapse the menu to one page
 #ifndef PASSPORT_APP_MASK
 #define PASSPORT_APP_MASK 0xFFFFFFFFFFFFFFFFull
 #endif
-#ifndef PASSPORT_APPS_ONLY_ATTRACTIONS
-#define PASSPORT_APPS_ONLY_ATTRACTIONS 0
-#endif
 #ifndef PASSPORT_LITE_FONT
-#define PASSPORT_LITE_FONT PASSPORT_APPS_ONLY_ATTRACTIONS
+#define PASSPORT_LITE_FONT 0
 #endif
 #ifndef PASSPORT_STUB_AUDIO
-#define PASSPORT_STUB_AUDIO PASSPORT_APPS_ONLY_ATTRACTIONS
+#define PASSPORT_STUB_AUDIO 0
 #endif
 #ifndef PASSPORT_NO_WALKIE
-#define PASSPORT_NO_WALKIE PASSPORT_APPS_ONLY_ATTRACTIONS
+#define PASSPORT_NO_WALKIE 0
 #endif
 #ifndef PASSPORT_SINGLE_PAGE
-#define PASSPORT_SINGLE_PAGE PASSPORT_APPS_ONLY_ATTRACTIONS
+#define PASSPORT_SINGLE_PAGE 0
 #endif
 constexpr bool coreApp(App app) {
     return app==App::Home||app==App::Menu||app==App::Voice||app==App::Settings;

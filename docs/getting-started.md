@@ -68,11 +68,13 @@ python3 -m unittest tests.test_passport_menu -v
 python3 scripts/gen_i18n.py
 ```
 
-## 3. App 选装与精简固件
+## 3. App 选装
 
 每个 App 都是**编译期开关**：决定哪些 App 被编进菜单、语音入口和手机配置页目录。身份卡主页、功能列表、语音指令、系统设置是运行时核心页，任何档位都保留。
 
-### 3.1 四种打包档位
+只有两个打包档位：**默认 `full`（全部 App）** 和 **可定制 `custom`（按清单挑）**。没有单独的精简固件——源码里完整的字体、音频、对讲机能力始终在，定制只决定菜单里出现哪些 App。
+
+### 3.1 两个打包档位
 
 用环境变量 `PASSPORT_APP_SET` 选档位：
 
@@ -80,42 +82,27 @@ python3 scripts/gen_i18n.py
 # full（默认）：全部 51 个 App，完整内容
 PASSPORT_APP_SET=full bash scripts/build_passport_suite.sh device
 
-# lite：精简固件（下方清单），只裁剪 App 目录，字体/音频/对讲机全部保留
-PASSPORT_BUILD_DIR=build-lite \
-PASSPORT_APP_SET=lite bash scripts/build_passport_suite.sh device
-
-# attractions：只留景点 + 系统设置，开机单页直达景点（最初的独立样板）
-PASSPORT_BUILD_DIR=build-attractions \
-PASSPORT_APP_SET=attractions bash scripts/build_passport_suite.sh device
-
-# custom：按你自己的配置文件逐 App 开关
+# custom：按你自己的配置文件逐 App 开关（默认读 config/apps/custom.txt）
 PASSPORT_APPS_FILE=config/apps/custom.txt \
 PASSPORT_APP_SET=custom bash scripts/build_passport_suite.sh device
-
-# no-attractions：完整版但去掉景点（兼容旧用法）
-PASSPORT_APP_SET=no-attractions bash scripts/build_passport_suite.sh device
 ```
 
 `PASSPORT_BUILD_DIR` 让不同档位的产物分开放；不设置时用 `build/`。
 
-| 档位 | 菜单 App | 精简字体 | 音频 | 对讲机 | 菜单页 |
-| --- | --- | --- | --- | --- | --- |
-| `full` / `all` | 全部 51 个 | 否 | 真实 | 保留 | 原六页 |
-| `lite` | 下方 16 个 | 否（完整字体） | **真实** | 保留 | 按分类收拢 |
-| `attractions` | 景点、系统设置 | 是 | no-op | 裁掉 | 单页「景点」 |
-| `no-attractions` | 除景点外 50 个 | 否 | 真实 | 保留 | 原六页 |
-| `custom` | 配置文件指定 | 是（可覆写） | 真实（可覆写） | 视配置 | 按分类收拢 |
+| 档位 | 菜单 App | 字体 / 音频 / 对讲机 | 说明 |
+| --- | --- | --- | --- |
+| `full` / `all` | 全部 51 个 | 完整字体 / 真实音频 / 保留对讲机 | 默认，开箱即用 |
+| `custom` | 配置文件指定 | 同上（按需可裁剪，见下） | 菜单更聚焦，底层能力不变 |
 
-> `lite` 档保留完整字体、真实音频和对讲机代码，**只做 App 目录裁剪**：菜单更聚焦，但字体、发声、对讲机这些底层能力一个不少。`attractions` 档才做源码级裁剪（no-op 音频 + 精简字体 + 裁对讲机），因为景点不需要发声。
-> 只有 `attractions` / 开启裁剪的 `custom` 档用 GB2312 一级字库，**不含背单词的 IPA 音标**；`lite` 档用完整字体，音标和冷门字都正常。
+> 定制只收拢菜单，**不减能力**：完整字体、真实音频、对讲机代码都在。想进一步裁剪源码（换 GB2312 精简字体、no-op 音频、去对讲机、单页菜单），见 3.3 的可选旋钮；注意精简字库不含背单词的 IPA 音标和部分冷门字。
 
-### 3.2 lite 精简固件含哪些 App
+### 3.2 默认定制清单含哪些 App
 
-身份卡主页（默认应用）及其中的**景点**，外加：小智语音、万年历、倒数日、秒表、天气预报、地震速报、汇率、电子书、背单词、收音机、播客、蓝牙声呐、记分牌、手电筒。系统设置作为核心页恒在。
+`config/apps/custom.txt` 是一份现成的常用清单：身份卡主页（默认应用）及其中的**景点**，外加小智语音、万年历、倒数日、秒表、天气预报、地震速报、汇率、电子书、背单词、收音机、播客、蓝牙声呐、记分牌、手电筒。系统设置作为核心页恒在。直接拿它打包，或按需改 `on|off`。
 
 ### 3.3 自定义：每个 App 一个开关
 
-`config/apps/` 下有三份清单，每行一个 `枚举名=on|off`，`#` 后是注释：
+`config/apps/custom.txt` 每行一个 `枚举名=on|off`，`#` 后是注释：
 
 ```text
 # config/apps/custom.txt（节选）
@@ -125,18 +112,27 @@ Calendar=on      # 万年历
 Attractions=on   # 景点
 ```
 
-- `lite.txt`：精简固件清单；`full.txt`：全部打开；`custom.txt`：以精简清单为起点，按需改。
 - 查看全部可配置名：`python3 scripts/passport_app_config.py list`
-- 重新生成模板：`python3 scripts/passport_app_config.py template config/apps/custom.txt --preset lite`
+- 生成一份全开模板：`python3 scripts/passport_app_config.py template config/apps/custom.txt --preset full`
 - 核心页（身份卡/菜单/语音指令/系统设置）不参与开关。
 
 改完清单重新打包即可，无需改 C++ 源码。清单是给人看的，`passport_app_config.py` 解析它并算出 64 位掩码（每个 App 一位），通过编译宏 `PASSPORT_APP_MASK` 传给固件；`apps.hpp` 的 `appEnabled()` 据此生成菜单目录。想加新 App 的开关，只需在 `apps.hpp` 的 `App` 枚举登记，枚举就是唯一真相源。
 
-`custom` 档的裁剪可用环境变量覆写：`PASSPORT_LITE_FONT=0|1`、`PASSPORT_STUB_AUDIO=0|1`、`PASSPORT_NO_WALKIE=0|1`、`PASSPORT_SINGLE_PAGE=0|1`。
+如需进一步裁剪源码，可用环境变量覆写（默认全关，即不裁剪）：
+
+```bash
+PASSPORT_LITE_FONT=1 PASSPORT_STUB_AUDIO=1 PASSPORT_NO_WALKIE=1 PASSPORT_SINGLE_PAGE=1 \
+PASSPORT_APP_SET=custom bash scripts/build_passport_suite.sh device
+```
+
+- `PASSPORT_LITE_FONT=1`：换 GB2312 一级字库（更小，但无 IPA 音标 / 冷门字）。
+- `PASSPORT_STUB_AUDIO=1`：音频换成 no-op（仅当定制版完全不需要发声时）。
+- `PASSPORT_NO_WALKIE=1`：裁掉对讲机 Opus 收发代码。
+- `PASSPORT_SINGLE_PAGE=1`：菜单收成单页。
 
 ### 3.4 体积
 
-实测 `merged_flash.bin`：`full` 3,902,064 B，`lite` 3,902,288 B，`attractions` 3,240,688 B。`lite` 只裁剪 App 目录、不裁源码，所以体积和 `full` 基本相同（各 App 的渲染函数仍在二进制里）；它的价值是菜单聚焦、功能明确，而不是省 Flash。真正省体积的是 `attractions` 档的源码级裁剪——相对完整版少约 661 KB / 17%，应用分区空闲从 9% 提到 24%。逐 App 做 `#if` 排除是下一步。
+默认 `full` 与 `custom`（仅清单裁剪）的 `merged_flash.bin` 都在 3,902,000 B 左右——App 的渲染函数都编进二进制，收拢菜单不省 Flash。上面 3.3 的源码级裁剪旋钮才会真正减小体积（如同时开启四项，约少 661 KB / 17%）；按需选用，代价是字体/音频等能力相应减少。
 
 ## 4. 烧录
 
@@ -177,7 +173,7 @@ python -m esptool --chip esp32c3 -p "$PORT" -b 921600 \
   erase-region 0x620000 0x10000
 ```
 
-独立精简固件把 `build/` 换成 `build-attractions/` 即可。
+如果用 `PASSPORT_BUILD_DIR` 指定了别的构建目录，把上面的 `build/` 换成对应目录即可。
 
 ### 4.3 日常升级
 
@@ -325,9 +321,9 @@ Logo 是天坛祈年殿剪影，不是图片：字体生成器用 PIL 画宝顶�
 - 仓库切换为独立项目：移除原上游 `origin`，README 和仓库描述改为 SoloWorks 独立分支；原仓库 Release 只作为历史基线。
 - 明确两个重点应用——黑鸽语音（自建实时语音、设备审批）与景点（附近景点、语音搜索、打卡、我的卡牌、全屏纪念卡与明确的加载反馈）。
 - 身份统一为 MAC，后端唯一 ID 与展示格式分离；token + TOFU 防止他人冒充。
-- App 选装改为逐 App 编译期开关：清单文件每行 `枚举名=on|off`，`passport_app_config.py` 算出 64 位掩码；`PASSPORT_APP_SET=full|lite|attractions|custom|no-attractions`，菜单、手机配置页目录、语音入口和跳页校验统一收口。
-- 新增 `lite` 精简档：身份卡 + 景点 + 小智语音/万年历/倒数日/秒表/天气/地震/汇率/电子书/背单词/收音机/播客/蓝牙声呐/记分牌/手电筒；只裁剪 App 目录，完整字体、真实音频、对讲机全部保留。
-- 源码级裁剪拆成独立旋钮（精简字体 / no-op AudioPipe / 裁对讲机 / 单页菜单）；`attractions` 档减少约 661 KB（17%），行为不变。
+- App 选装改为逐 App 编译期开关：清单文件每行 `枚举名=on|off`，`passport_app_config.py` 算出 64 位掩码；`PASSPORT_APP_SET=full|custom` 两档，菜单、手机配置页目录、语音入口和跳页校验统一收口。移除原 `lite` / `attractions` / `no-attractions` 精简档。
+- 默认 `custom.txt` 是一份常用清单（身份卡 + 景点 + 小智语音/万年历/倒数日/秒表/天气/地震/汇率/电子书/背单词/收音机/播客/蓝牙声呐/记分牌/手电筒）；只裁剪菜单，完整字体、真实音频、对讲机全部保留。
+- 源码级裁剪改为 `custom` 档的可选旋钮（精简字体 / no-op AudioPipe / 裁对讲机 / 单页菜单，环境变量覆写，默认全关）。
 - 「景点卡牌」更名为「景点」，语音保留旧别名。
 - 天坛 logo 放大并做视觉居中/微调，修复显示偏下的问题。
 - 全屏卡交互修正：任意键关闭、确认键不误打卡、退出清理图片；修复 LVGL 全屏指针悬空导致的黑屏/WiFi offline。
@@ -343,6 +339,6 @@ Logo 是天坛祈年殿剪影，不是图片：字体生成器用 PIL 画宝顶�
 
 **景点提示服务不可用**：检查 WiFi、后端地址、`Device-Id` 和 token；首次合法请求会触发 TOFU 绑定。
 
-**精简字体里生僻字 / 音标变豆腐块**：`attractions` 档（及开启 `PASSPORT_LITE_FONT=1` 的 `custom` 档）使用 GB2312 一级字库，不含背单词的 IPA 音标和部分冷门字；`full`、`lite` 档都是完整字体，音标和冷门字正常。需要完整音标或冷门景点名时请用 `full` / `lite` 档。
+**精简字体里生僻字 / 音标变豆腐块**：只有开启 `PASSPORT_LITE_FONT=1` 才会切换到 GB2312 一级字库，此时不含背单词的 IPA 音标和部分冷门字。默认 `full` 和 `custom` 都是完整字体，音标和冷门字正常；不需要刻意省 Flash 就别开这个旋钮。
 
 **升级后 token 丢失**：不要擦除或覆盖 NVS（`0x620000`），也不要用别人的整片备份恢复。

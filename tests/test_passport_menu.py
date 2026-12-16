@@ -78,20 +78,20 @@ int main(){
         self.assertEqual(full[0], '51'); self.assertEqual(full[1], '51')
         self.assertEqual(full[2:], ['1', '1', '1'])
 
-        # lite mask from the config tool: 16 menu apps (15 listed + always-on 系统设置);
+        # custom from the shipped config: 16 menu apps (15 listed + always-on 系统设置);
         # 景点 and 电子书/背单词 in, 黑鸽语音 out.
-        lite_mask = subprocess.run([sys.executable, str(ROOT/'scripts/passport_app_config.py'), 'resolve', 'lite'],
-                                   check=True, capture_output=True, text=True).stdout.split()[0]
-        lite = run(lite_mask)
-        self.assertEqual(lite[0], '16')
-        self.assertEqual(lite[2:], ['1', '1', '0'])
+        custom_shipped = subprocess.run([sys.executable, str(ROOT/'scripts/passport_app_config.py'), 'resolve', 'custom',
+                                         str(ROOT/'config/apps/custom.txt')],
+                                        check=True, capture_output=True, text=True).stdout.split()[0]
+        installed = run(custom_shipped)
+        self.assertEqual(installed[0], '16')
+        self.assertEqual(installed[2:], ['1', '1', '0'])
 
-        # attractions-only mask: 景点 + 系统设置 = 2
-        att_mask = subprocess.run([sys.executable, str(ROOT/'scripts/passport_app_config.py'), 'resolve', 'attractions'],
-                                  check=True, capture_output=True, text=True).stdout.split()[0]
-        att = run(att_mask)
-        self.assertEqual(att[0], '2')
-        self.assertEqual(att[2:], ['1', '0', '0'])
+        # removed presets must be rejected
+        for gone in ('lite', 'attractions', 'no-attractions'):
+            rejected = subprocess.run([sys.executable, str(ROOT/'scripts/passport_app_config.py'), 'resolve', gone],
+                                      capture_output=True, text=True)
+            self.assertNotEqual(rejected.returncode, 0)
 
         # custom: a hand written one-app file keeps only that app + 系统设置.
         with tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False) as handle:

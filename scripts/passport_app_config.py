@@ -8,13 +8,13 @@
 用法:
   passport_app_config.py list
       列出所有可配置的 app（枚举名 + 中文名 + 位值）。
-  passport_app_config.py template <file> [--preset full|lite|empty]
-      生成配置模板；full 全开、lite 只开精简清单、empty 全关。
+  passport_app_config.py template <file> [--preset full|empty]
+      生成配置模板；full 全开、empty 全关。
   passport_app_config.py resolve <set> [file]
       供构建脚本调用，输出一行 5 个值:
         MASK LITE_FONT STUB_AUDIO NO_WALKIE SINGLE_PAGE
-      <set> = full | all | no-attractions | attractions | lite | custom
-      custom 时读 file（默认 config/apps/custom.txt）。
+      <set> = full | all | custom
+      custom 时读 file（默认 config/apps/custom.txt）；四个裁剪旋钮可由环境变量覆写。
 """
 from __future__ import annotations
 
@@ -51,25 +51,6 @@ LABELS = {
     "Walkie": "对讲机", "Macro": "宏观雷达", "Score": "记分牌", "Feishu": "飞书提醒",
     "Book": "电子书", "Health": "健康记录", "Train": "高铁查询", "BlackDove": "黑鸽语音",
     "FlightRadar": "飞行雷达", "Attractions": "景点",
-}
-
-# 精简固件保留的非核心 app。身份卡(Home)/菜单/语音指令/系统设置由 coreApp() 恒定保留。
-LITE_APPS = {
-    "Attractions",  # 景点（身份卡内的默认应用）
-    "Chat",         # 小智语音
-    "Calendar",     # 万年历
-    "Countdown",    # 倒数日
-    "Stopwatch",    # 秒表
-    "Forecast",     # 天气预报
-    "Quake",        # 地震速报
-    "Rate",         # 汇率
-    "Book",         # 电子书
-    "Words",        # 背单词
-    "Radio",        # 收音机
-    "Podcast",      # 播客
-    "Sonar",        # 蓝牙声呐
-    "Score",        # 记分牌
-    "Torch",        # 手电筒
 }
 
 ALL_ON = 0xFFFFFFFFFFFFFFFF
@@ -126,9 +107,7 @@ def mask_of(names: set[str], values: dict[str, int]) -> int:
 
 
 def template(path: Path, preset: str, values: dict[str, int]) -> None:
-    if preset == "lite":
-        on = LITE_APPS
-    elif preset == "full":
+    if preset == "full":
         on = set(configurable(values))
     else:
         on = set()
@@ -156,19 +135,10 @@ def env_flag(name: str, default: int) -> int:
 
 
 def resolve(app_set: str, apps_file: str | None, values: dict[str, int]) -> str:
-    # 默认裁剪开关; 各档位覆盖。LITE_FONT/NO_WALKIE 等也可由环境变量强制。
+    # 两个档位：full 全开；custom 读清单。四个裁剪旋钮默认全关（不裁源码），
+    # custom 档可用环境变量按需开启（PASSPORT_LITE_FONT/STUB_AUDIO/NO_WALKIE/SINGLE_PAGE）。
     if app_set in ("full", "all"):
         mask = ALL_ON
-        font, audio, walkie, single = 0, 0, 0, 0
-    elif app_set == "no-attractions":
-        mask = ALL_ON & ~(1 << values["Attractions"])
-        font, audio, walkie, single = 0, 0, 0, 0
-    elif app_set == "attractions":
-        mask = 1 << values["Attractions"]
-        font, audio, walkie, single = 1, 1, 1, 1
-    elif app_set == "lite":
-        mask = mask_of(LITE_APPS, values)
-        # 精简档只做 App 目录裁剪：完整字体、真实音频、对讲机代码、多页菜单全部保留。
         font, audio, walkie, single = 0, 0, 0, 0
     elif app_set == "custom":
         path = Path(apps_file) if apps_file else ROOT / "config/apps/custom.txt"
@@ -176,16 +146,15 @@ def resolve(app_set: str, apps_file: str | None, values: dict[str, int]) -> str:
             path = ROOT / path
         if not path.exists():
             raise SystemExit(f"custom app set needs a config file: {path} "
-                             "(copy config/apps/lite.txt and edit it)")
+                             "(copy config/apps/custom.txt and edit it)")
         enabled = parse_config(path, values)
         mask = mask_of(enabled, values)
-        font = env_flag("PASSPORT_LITE_FONT", 1)
+        font = env_flag("PASSPORT_LITE_FONT", 0)
         audio = env_flag("PASSPORT_STUB_AUDIO", 0)
-        walkie = env_flag("PASSPORT_NO_WALKIE", 0 if "Walkie" in enabled else 1)
+        walkie = env_flag("PASSPORT_NO_WALKIE", 0)
         single = env_flag("PASSPORT_SINGLE_PAGE", 0)
     else:
-        raise SystemExit(f"unknown app set: {app_set} "
-                         "(use full|lite|attractions|no-attractions|custom)")
+        raise SystemExit(f"unknown app set: {app_set} (use full|custom)")
     return f"0x{mask:016X} {font} {audio} {walkie} {single}"
 
 
@@ -197,7 +166,7 @@ def main() -> None:
 
     p_tpl = sub.add_parser("template")
     p_tpl.add_argument("file")
-    p_tpl.add_argument("--preset", choices=("full", "lite", "empty"), default="full")
+    p_tpl.add_argument("--preset", choices=("full", "empty"), default="full")
 
     p_res = sub.add_parser("resolve")
     p_res.add_argument("set", metavar="set")

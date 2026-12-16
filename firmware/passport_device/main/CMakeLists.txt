@@ -1,19 +1,16 @@
 set(LIVE "${CMAKE_CURRENT_LIST_DIR}/../../passport_connectivity/main")
 set(SUITE "${CMAKE_CURRENT_LIST_DIR}/../../passport_suite/main")
-# Compile-time build knobs. Defaults follow the legacy single-app (景点) build so a
-# bare `idf.py build` is unchanged; the build script passes all of them explicitly.
-if(NOT DEFINED PASSPORT_APPS_ONLY_ATTRACTIONS)
-  set(PASSPORT_APPS_ONLY_ATTRACTIONS 0)
-endif()
+# Compile-time build knobs. All default to "no trim, full catalogue" so a bare
+# `idf.py build` matches the full build; the build script passes them explicitly.
 if(NOT DEFINED PASSPORT_APP_MASK)
   set(PASSPORT_APP_MASK 0xFFFFFFFFFFFFFFFF)
 endif()
 foreach(_v PASSPORT_LITE_FONT PASSPORT_STUB_AUDIO PASSPORT_NO_WALKIE PASSPORT_SINGLE_PAGE)
   if(NOT DEFINED ${_v})
-    set(${_v} ${PASSPORT_APPS_ONLY_ATTRACTIONS})
+    set(${_v} 0)
   endif()
 endforeach()
-# Source-level trims: font and audio are independent (lite keeps real audio for 语音/收音机/播客).
+# Source-level trims: font and audio are independent knobs for the custom build.
 if(PASSPORT_STUB_AUDIO)
   set(LIVE_AUDIO "audio_pipe_stub.cpp")
 else()
@@ -44,8 +41,7 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE PASSPORT_DEVICE=1
   PASSPORT_LITE_FONT=${PASSPORT_LITE_FONT}
   PASSPORT_STUB_AUDIO=${PASSPORT_STUB_AUDIO}
   PASSPORT_NO_WALKIE=${PASSPORT_NO_WALKIE}
-  PASSPORT_SINGLE_PAGE=${PASSPORT_SINGLE_PAGE}
-  PASSPORT_APPS_ONLY_ATTRACTIONS=${PASSPORT_APPS_ONLY_ATTRACTIONS})
+  PASSPORT_SINGLE_PAGE=${PASSPORT_SINGLE_PAGE})
 target_add_binary_data(${COMPONENT_LIB} "${SUITE}/contact_banner.rgb565" BINARY)
 # The fixed-point echo loop must share one C3 core with Opus in real time.
 set_source_files_properties("${LIVE}/audio_pipe.cpp" PROPERTIES COMPILE_OPTIONS "-O2")

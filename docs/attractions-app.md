@@ -60,24 +60,21 @@ https://aipassport.soloworks.online/api/badge/attractions
 固件是 ESP-IDF 6.1 + LVGL 9 + C++20（ESP32-C3，8MB Flash，240×320 屏，无 PSRAM）。在仓库根目录：
 
 ```bash
-./scripts/build_passport_suite.sh device     # 编译完整版物理设备固件
-PASSPORT_BUILD_DIR=build-attractions PASSPORT_APP_SET=attractions ./scripts/build_passport_suite.sh device  # 独立精简固件
-PASSPORT_APP_SET=no-attractions ./scripts/build_passport_suite.sh device  # 完整版但移除景点
+./scripts/build_passport_suite.sh device     # 编译完整版物理设备固件（默认 full）
+PASSPORT_APP_SET=custom PASSPORT_APPS_FILE=config/apps/custom.txt \
+  ./scripts/build_passport_suite.sh device   # 按清单定制（custom 清单已含景点）
 ```
 
 `PASSPORT_BUILD_DIR` 可选，用来把不同 App 组合的产物分开；默认仍是 `build/`。
 
-`PASSPORT_APP_SET` 是编译期档位（`full` / `lite` / `attractions` / `custom` / `no-attractions`）。每个 App 由 64 位掩码 `PASSPORT_APP_MASK` 中的一位控制，掩码由 `config/apps/*.txt` 的 `枚举名=on|off` 清单经 `scripts/passport_app_config.py` 算出；完整说明见 [使用说明 §3](../getting-started.md#3-app-选装与精简固件)。
+编译只有两个档位：`full` / `all`（默认，全部 51 个 App）和 `custom`（按配置文件逐 App 开关）。每个 App 由 64 位掩码 `PASSPORT_APP_MASK` 中的一位控制，掩码由 `config/apps/*.txt` 的 `枚举名=on|off` 清单经 `scripts/passport_app_config.py` 算出；完整说明见 [使用说明 §3](../getting-started.md#3-app-选装)。
 
 | 档位 | 菜单里的 App | 语音「打开景点」 |
 | --- | --- | --- |
 | `full` / `all`（默认） | 全部 51 个 | 可用 |
-| `lite` | 身份卡 + 景点 + 15 个常用 App | 可用 |
-| `attractions` | 景点、系统设置 | 可用 |
-| `custom` | 配置文件指定 | 视是否开景点 |
-| `no-attractions` | 除景点外的 50 个 | 不识别，视为未知页面 |
+| `custom` | 配置文件指定（默认清单已开景点） | 视是否开景点 |
 
-`attractions` 模式下首屏只有一页「景点」，还保留 Home / 菜单 / 语音指令 / 系统设置这些运行时页面。源码级裁剪已拆成独立旋钮（精简字体 / no-op AudioPipe / 裁对讲机 / 单页菜单）：`attractions` 档四项全开（含 no-op 音频，因为景点不发声），`lite` 档四项全关——只裁剪 App 目录，完整字体、真实音频、对讲机全部保留。实测 `merged_flash.bin`：`full` 3,902,064 B、`lite` 3,902,288 B（基本等同于完整版）、`attractions` 3,240,688 B（少约 661 KB / 17%，应用分区空闲从 9% 提到 24%）。其他 app 的渲染函数仍编进二进制；逐个 app 加 `#if` 是下一步。
+`custom` 只裁剪菜单，字体、音频、对讲机这些底层能力都保留；要进一步裁剪源码（精简字体 / no-op 音频 / 去对讲机 / 单页菜单）可用环境变量覆写，见 [使用说明 §3.3](../getting-started.md#33-自定义每个-app-一个开关)。默认 `full` 与只做清单裁剪的 `custom` 实测 `merged_flash.bin` 都在 3,902,000 B 左右；App 的渲染函数仍编进二进制，收拢菜单不省 Flash。
 
 用 esptool 只写应用分区即可，**不要覆盖 NVS**（token 和身份都存在那里）：
 

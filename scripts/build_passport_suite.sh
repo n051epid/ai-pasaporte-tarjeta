@@ -39,15 +39,11 @@ if "$FONT_PYTHON" -c "import PIL" 2>/dev/null; then "$FONT_PYTHON" "$ROOT/script
 # SIM_ENGLISH=1: the simulator in English, built apart in build-en (scripts/test_passport_menu_sim.py --english).
 BUILD_DIR="${PASSPORT_BUILD_DIR:-build}";BUILD_ARGS=(-B "$BUILD_DIR")
 if [[ "${SIM_ENGLISH:-}" == 1 ]]; then BUILD_DIR=build-en;BUILD_ARGS=(-B build-en -DPASSPORT_SIM_ENGLISH=1); fi
-# PASSPORT_APP_SET picks the compile-time app catalogue:
+# PASSPORT_APP_SET picks the compile-time app catalogue (two options):
 #   full / all     every app (default)
-#   lite          身份卡 + 景点 + 小智语音/万年历/倒数日/秒表/天气/地震/汇率/电子书/
-#                 背单词/收音机/播客/蓝牙声呐/记分牌/手电筒 (full font, real audio, walkie kept;
-#                 catalogue-only trim — no source-level cuts)
-#   attractions   景点 only, single-page (the original standalone build; also stubs audio)
-#   no-attractions full minus 景点
 #   custom        per-app on/off from PASSPORT_APPS_FILE (default config/apps/custom.txt)
 # passport_app_config.py resolves the set into: MASK LITE_FONT STUB_AUDIO NO_WALKIE SINGLE_PAGE.
+# The four source-level trims default to 0; custom can enable them via env vars.
 APP_SET="${PASSPORT_APP_SET:-full}"
 RESOLVED="$(python3 "$ROOT/scripts/passport_app_config.py" resolve "$APP_SET" "${PASSPORT_APPS_FILE:-}")" || exit 2
 read -r APP_MASK LITE_FONT STUB_AUDIO NO_WALKIE SINGLE_PAGE <<<"$RESOLVED"
@@ -56,8 +52,6 @@ BUILD_ARGS+=(-DPASSPORT_APP_MASK="$APP_MASK"
   -DPASSPORT_STUB_AUDIO="$STUB_AUDIO"
   -DPASSPORT_NO_WALKIE="$NO_WALKIE"
   -DPASSPORT_SINGLE_PAGE="$SINGLE_PAGE")
-# Legacy macro kept so older code paths still see the single-app build flag.
-if [[ "$APP_SET" == attractions ]]; then BUILD_ARGS+=(-DPASSPORT_APPS_ONLY_ATTRACTIONS=1); fi
 echo "App set: $APP_SET  mask=$APP_MASK  font=lite:$LITE_FONT audio-stub:$STUB_AUDIO walkie-off:$NO_WALKIE single-page:$SINGLE_PAGE"
 python "$IDF_PATH/tools/idf.py" ${BUILD_ARGS[@]+"${BUILD_ARGS[@]}"} -DIDF_TARGET=esp32c3 build
 # merge-bin runs inside the build directory, so this lands in $BUILD_DIR/merged_flash.bin.
