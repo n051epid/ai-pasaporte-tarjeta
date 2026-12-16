@@ -1,6 +1,8 @@
 直接简要, 人类友好的回复.
 不要返回给我长篇大论。
 
+Git 提交与分支规范见 docs/git-workflow.md（主干 master、selfhost 日常提交、GitHub 按需同步、版本号与 commit 格式）；涉及提交或发版前先读。
+
 <!-- CODEGRAPH_START -->
 ## CodeGraph
 
