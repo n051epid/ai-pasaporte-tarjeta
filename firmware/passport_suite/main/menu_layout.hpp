@@ -84,8 +84,8 @@ inline MenuLayout defaultMenuLayout(){
         const auto app=kFunctions[i];for(auto& list:layout.order)list[i]=static_cast<uint8_t>(app);layout.assignment[static_cast<unsigned>(app)]=page;
     }
     layout.pageCount=page;
-#if PASSPORT_APPS_ONLY_ATTRACTIONS
-    // Standalone build: one named page, so the badge opens straight into this app.
+#if PASSPORT_SINGLE_PAGE
+    // Single-page build (e.g. the standalone 景点 firmware): one named page.
     layout.mode=MenuLayout::Custom;layout.pageCount=1;
     std::strcpy(layout.names[0],"景点");
     for(auto app:kFunctions)layout.assignment[static_cast<unsigned>(app)]=0;

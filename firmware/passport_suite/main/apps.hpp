@@ -6,24 +6,41 @@ enum class App : uint8_t { Home, Chat, Dictation, Codex, Focus, Monitor, Menu=7,
 enum class SettingsPage : uint8_t { List, Wifi, Bluetooth, Brightness, Volume, Idle, Wake, City, Language, Contact };
 inline constexpr uint8_t kSettingsRows = 9;
 
-// Compile-time app selection. Every app gets one PASSPORT_APP_* flag; the standalone
-// switch keeps only the named app (plus Home/Menu/Voice/Settings, which the runtime needs).
-// Both come from CMake -D... and default to the full catalogue for host builds/simulators.
-#ifndef PASSPORT_APP_ATTRACTIONS
-#define PASSPORT_APP_ATTRACTIONS 1
+// Compile-time app selection. PASSPORT_APP_MASK has one bit per App enum value; a set
+// bit installs that app into the menu. coreApp() (Home/Menu/Voice/Settings) is always
+// kept because the runtime needs it. The mask comes from CMake -D... and defaults to
+// all-ones so host builds/simulators keep the full catalogue.
+//   config/apps/*.txt + scripts/passport_app_config.py generate the mask from a simple
+//   "<EnumName>=on|off" list; see docs/getting-started.md §3.
+// Source-level trims are independent of the mask:
+//   PASSPORT_LITE_FONT   - GB2312 level-1 UI font (smaller, no IPA for 背单词)
+//   PASSPORT_STUB_AUDIO  - no-op AudioPipe (only the audio-free 景点 build uses it)
+//   PASSPORT_NO_WALKIE   - drop the walkie-talkie Opus path
+//   PASSPORT_SINGLE_PAGE - collapse the menu to one page (景点 opens on boot)
+// They default from PASSPORT_APPS_ONLY_ATTRACTIONS so the old single-app build is unchanged.
+#ifndef PASSPORT_APP_MASK
+#define PASSPORT_APP_MASK 0xFFFFFFFFFFFFFFFFull
 #endif
 #ifndef PASSPORT_APPS_ONLY_ATTRACTIONS
 #define PASSPORT_APPS_ONLY_ATTRACTIONS 0
+#endif
+#ifndef PASSPORT_LITE_FONT
+#define PASSPORT_LITE_FONT PASSPORT_APPS_ONLY_ATTRACTIONS
+#endif
+#ifndef PASSPORT_STUB_AUDIO
+#define PASSPORT_STUB_AUDIO PASSPORT_APPS_ONLY_ATTRACTIONS
+#endif
+#ifndef PASSPORT_NO_WALKIE
+#define PASSPORT_NO_WALKIE PASSPORT_APPS_ONLY_ATTRACTIONS
+#endif
+#ifndef PASSPORT_SINGLE_PAGE
+#define PASSPORT_SINGLE_PAGE PASSPORT_APPS_ONLY_ATTRACTIONS
 #endif
 constexpr bool coreApp(App app) {
     return app==App::Home||app==App::Menu||app==App::Voice||app==App::Settings;
 }
 constexpr bool appEnabled(App app) {
-#if PASSPORT_APPS_ONLY_ATTRACTIONS
-    return coreApp(app)||(app==App::Attractions&&PASSPORT_APP_ATTRACTIONS);
-#else
-    return coreApp(app)||app!=App::Attractions||PASSPORT_APP_ATTRACTIONS;
-#endif
+    return coreApp(app)||((PASSPORT_APP_MASK>>static_cast<unsigned>(app))&1ull);
 }
 
 // Menu order: themed pages of up to eight (< 9, fitting 3 x 3 grid with breathing room);

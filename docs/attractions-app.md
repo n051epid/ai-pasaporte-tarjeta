@@ -67,15 +67,17 @@ PASSPORT_APP_SET=no-attractions ./scripts/build_passport_suite.sh device  # 完�
 
 `PASSPORT_BUILD_DIR` 可选，用来把不同 App 组合的产物分开；默认仍是 `build/`。
 
-`PASSPORT_APP_SET` 是编译期开关，写进 `target_compile_definitions`：
+`PASSPORT_APP_SET` 是编译期档位（`full` / `lite` / `attractions` / `custom` / `no-attractions`）。每个 App 由 64 位掩码 `PASSPORT_APP_MASK` 中的一位控制，掩码由 `config/apps/*.txt` 的 `枚举名=on|off` 清单经 `scripts/passport_app_config.py` 算出；完整说明见 [使用说明 §3](../getting-started.md#3-app-选装与精简固件)。
 
-| 值 | 菜单里的 App | 语音「打开景点」 |
+| 档位 | 菜单里的 App | 语音「打开景点」 |
 | --- | --- | --- |
-| `all`（默认） | 全部 51 个 | 可用 |
+| `full` / `all`（默认） | 全部 51 个 | 可用 |
+| `lite` | 身份卡 + 景点 + 15 个常用 App | 可用 |
 | `attractions` | 景点、系统设置 | 可用 |
+| `custom` | 配置文件指定 | 视是否开景点 |
 | `no-attractions` | 除景点外的 50 个 | 不识别，视为未知页面 |
 
-独立模式下首屏只有一页「景点」，还保留 Home / 菜单 / 语音指令 / 系统设置这些运行时页面。除了目录裁剪，这个模式还做了源码级裁剪：换成 GB2312 一级字库的精简字体；`AudioPipe` 换成 no-op 实现；对讲机的 Opus 收发代码用 `#if` 排除，只留下状态接口。完整版约 3.84 MB，独立精简版约 3.18 MB（少约 646 KB，17%），应用分区剩余空间从 9% 提升到 24%。其他 app 的渲染函数仍编进二进制；逐个 app 加 `#if` 是下一步。
+`attractions` 模式下首屏只有一页「景点」，还保留 Home / 菜单 / 语音指令 / 系统设置这些运行时页面。源码级裁剪已拆成独立旋钮（精简字体 / no-op AudioPipe / 裁对讲机 / 单页菜单）：`attractions` 档四项全开（含 no-op 音频，因为景点不发声），`lite` 档用精简字体 + 裁对讲机但保留真实音频。完整版约 3.84 MB，独立精简版约 3.18 MB（少约 646 KB，17%），应用分区剩余空间从 9% 提升到 24%。其他 app 的渲染函数仍编进二进制；逐个 app 加 `#if` 是下一步。
 
 用 esptool 只写应用分区即可，**不要覆盖 NVS**（token 和身份都存在那里）：
 
@@ -102,7 +104,7 @@ python -m esptool --chip esp32c3 -p <你的串口> -b 460800 \
 
 **天坛 logo** 不是图片，而是字体里的一个 PUA 字形：`scripts/generate_passport_font.py` 用 PIL 绘制祈年殿剪影（宝顶 + 三层攒尖圆顶 + 台基立柱），RLE 压缩进图标字体，`ui.cpp` 用 `ICON_TEMPLE "\xEE\x80\x92"` 引用。要换 logo，改 `temple()` 后重新运行字体脚本即可。
 
-这个 app 已经是「按需装 app」的第一个样板：`apps.hpp` 的 `appEnabled()` 统一收口编译期开关，`kFunctions` 由 `kAllFunctions` 过滤生成；菜单布局、手机配置页目录、语音识别名、跳页校验都走同一个判断。给下一个 app 加开关时，只需照 `PASSPORT_APP_ATTRACTIONS` 增加 `PASSPORT_APP_<NAME>`，并在 `appEnabled()` 与各工程的 `target_compile_definitions` 里登记。
+这个 app 已经是「按需装 app」的第一个样板：`apps.hpp` 的 `appEnabled()` 用 64 位编译期掩码统一收口，`kFunctions` 由 `kAllFunctions` 过滤生成；菜单布局、手机配置页目录、语音识别名、跳页校验都走同一个判断。给下一个 app 加开关，只需在 `App` 枚举登记（枚举即唯一真相源），再到 `config/apps/*.txt` 加一行 `枚举名=on|off` 即可——`passport_app_config.py` 会解析枚举算出掩码，各工程的编译宏由构建脚本统一传入，无需改 `appEnabled()`。
 
 天坛 logo 这次也放大了：字形宽度从 0.8 倍字号改为占满整个 advance，三层檐口和台基同步加宽；菜单里的这个图标改用 24 px 图标字体（其他 app 仍是 20 px），所以在 40 px 图标格里更醒目。
 

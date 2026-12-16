@@ -44,6 +44,69 @@ class MenuTests(unittest.TestCase):
                     self.assertEqual(denied.exception.code,403)
                 finally:server.shutdown();server.server_close();thread.join(2)
 
+    def test_compile_time_app_mask_selects_catalogue(self):
+        # apps.hpp turns PASSPORT_APP_MASK into kFunctions. Compile the same probe with
+        # several masks and check the installed set; coreApp pages are always present.
+        probe = r'''
+#include "apps.hpp"
+#include <cassert>
+#include <cstdio>
+using namespace passport;
+int main(){
+    unsigned n=0; for(auto app:kFunctions){assert(appEnabled(app));++n;}
+    // core pages are always enabled regardless of the mask
+    assert(appEnabled(App::Home)&&appEnabled(App::Menu)&&appEnabled(App::Voice)&&appEnabled(App::Settings));
+    std::printf("%u %u %u %u %u\n", n, unsigned(kFunctions.size()),
+                unsigned(appEnabled(App::Attractions)), unsigned(appEnabled(App::Book)),
+                unsigned(appEnabled(App::BlackDove)));
+}
+'''
+        compiler = shutil.which('clang++') or 'c++'
+        include = '-I'+str(ROOT/'firmware/passport_suite/main')
+        def run(mask):
+            with tempfile.TemporaryDirectory() as folder:
+                folder = Path(folder)
+                (folder/'probe.cpp').write_text(probe)
+                cmd = [compiler, '-std=c++20', include, str(folder/'probe.cpp'), '-o', str(folder/'probe')]
+                if mask is not None:
+                    cmd.insert(1, '-DPASSPORT_APP_MASK='+mask)
+                subprocess.run(cmd, check=True)
+                return subprocess.run([str(folder/'probe')], check=True, capture_output=True, text=True).stdout.strip().split()
+
+        # default (no -D) = full catalogue, 51 menu apps
+        full = run(None)
+        self.assertEqual(full[0], '51'); self.assertEqual(full[1], '51')
+        self.assertEqual(full[2:], ['1', '1', '1'])
+
+        # lite mask from the config tool: 16 menu apps (15 listed + always-on 系统设置);
+        # 景点 and 电子书/背单词 in, 黑鸽语音 out.
+        lite_mask = subprocess.run([sys.executable, str(ROOT/'scripts/passport_app_config.py'), 'resolve', 'lite'],
+                                   check=True, capture_output=True, text=True).stdout.split()[0]
+        lite = run(lite_mask)
+        self.assertEqual(lite[0], '16')
+        self.assertEqual(lite[2:], ['1', '1', '0'])
+
+        # attractions-only mask: 景点 + 系统设置 = 2
+        att_mask = subprocess.run([sys.executable, str(ROOT/'scripts/passport_app_config.py'), 'resolve', 'attractions'],
+                                  check=True, capture_output=True, text=True).stdout.split()[0]
+        att = run(att_mask)
+        self.assertEqual(att[0], '2')
+        self.assertEqual(att[2:], ['1', '0', '0'])
+
+        # custom: a hand written one-app file keeps only that app + 系统设置.
+        with tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False) as handle:
+            handle.write('Book=on\n')
+            custom_file = handle.name
+        try:
+            custom_mask = subprocess.run([sys.executable, str(ROOT/'scripts/passport_app_config.py'),
+                                          'resolve', 'custom', custom_file],
+                                         check=True, capture_output=True, text=True).stdout.split()[0]
+            custom = run(custom_mask)
+            self.assertEqual(custom[0], '2')
+            self.assertEqual(custom[2:], ['0', '1', '0'])
+        finally:
+            Path(custom_file).unlink()
+
     def test_layout_boundaries_and_browser_roundtrip(self):
         source = r'''
 #include "menu_layout.hpp"
