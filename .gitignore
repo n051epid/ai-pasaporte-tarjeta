@@ -23,3 +23,6 @@ firmware/*/build*/
 firmware/*/backup-*.bin
 firmware/*/sdkconfig.bak*
 scripts/push_n051epid.sh
+
+# 图片预览面板生成的附属缓存文件
+*.miora
