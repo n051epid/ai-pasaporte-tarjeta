@@ -72,7 +72,10 @@ template<size_t N> void decoded(char(&to)[N],const char* from){copy(to,from);per
 void urlEncode(char* out,size_t capacity,const char* text);  // below
 }
 NativeServices::NativeServices(AudioPipe& audio,Reply reply,void* context):audio_(audio),reply_(reply),context_(context){
-    actions_=xQueueCreate(4,sizeof(Job));configASSERT(actions_);nvs_handle_t h;uint8_t allowed=0;
+    actions_=xQueueCreate(4,sizeof(Job));configASSERT(actions_);
+    // IP location is opt-out: enabled by default. Only an explicit stored 0 (user turned it off) disables it.
+    // nvs_get_u8 leaves `allowed` at 1 when the key is absent, so upgraded devices start with it on.
+    nvs_handle_t h;uint8_t allowed=1;
     if(nvs_open("device",NVS_READONLY,&h)==ESP_OK){nvs_get_u8(h,"ip_location",&allowed);nvs_close(h);}allowed_=allowed==1;
 }
 bool NativeServices::allowLocation(bool allowed){
@@ -269,7 +272,7 @@ void NativeServices::poll(){
     }
 }
 void NativeServices::run(void* context){auto& self=*static_cast<NativeServices*>(context);self.work();self.closeSocket();self.prerolling_=false;self.preroll_.reset();if((voiceChat(self.current_.app)&&strcmp(self.current_.operation,"probe"))||self.transcribing()||self.current_.app==App::Radio||self.current_.app==App::Podcast||self.current_.app==App::Words||self.current_.app==App::Daily||self.current_.app==App::Feishu)self.audio_.stop();self.ready_=self.listening_=self.speaking_=self.playing_=self.online_=false;self.finished_=true;vTaskSuspend(nullptr);}
-void NativeServices::work(){if(cancelled())return;if(!strcmp(current_.operation,"speak"))memo();else if(!strcmp(current_.operation,"locate"))locate();else if(current_.app==App::Home)home();else if(voiceChat(current_.app))chat();else if(current_.app==App::Radio)media();else if(current_.app==App::Podcast)podcast();else if(current_.app==App::Words)words();else if(current_.app==App::News)news();else if(current_.app==App::Rate)rates();else if(current_.app==App::History)history();else if(current_.app==App::Daily)daily();else if(current_.app==App::Quake)quake();else if(current_.app==App::FlightRadar)flightRadar();else if(current_.app==App::Attractions)attractions();else if(current_.app==App::Quiz)quiz();else if(current_.app==App::Hacker)hacker();else if(current_.app==App::Forecast)forecast();else if(current_.app==App::Stock)stock();else if(current_.app==App::Macro)macro();else if(current_.app==App::Typhoon)typhoon();else if(current_.app==App::Train)train();else if(current_.app==App::Hot)hot();else if(current_.app==App::Feishu)sayText();else if(transcribing())memo();stackFree_=uxTaskGetStackHighWaterMark(nullptr);}
+void NativeServices::work(){if(cancelled())return;if(!strcmp(current_.operation,"speak"))memo();else if(!strcmp(current_.operation,"locate"))locate();else if(!strcmp(current_.operation,"autolocate"))autoLocate();else if(current_.app==App::Home)home();else if(voiceChat(current_.app))chat();else if(current_.app==App::Radio)media();else if(current_.app==App::Podcast)podcast();else if(current_.app==App::Words)words();else if(current_.app==App::News)news();else if(current_.app==App::Rate)rates();else if(current_.app==App::History)history();else if(current_.app==App::Daily)daily();else if(current_.app==App::Quake)quake();else if(current_.app==App::FlightRadar)flightRadar();else if(current_.app==App::Attractions)attractions();else if(current_.app==App::Quiz)quiz();else if(current_.app==App::Hacker)hacker();else if(current_.app==App::Forecast)forecast();else if(current_.app==App::Stock)stock();else if(current_.app==App::Macro)macro();else if(current_.app==App::Typhoon)typhoon();else if(current_.app==App::Train)train();else if(current_.app==App::Hot)hot();else if(current_.app==App::Feishu)sayText();else if(transcribing())memo();stackFree_=uxTaskGetStackHighWaterMark(nullptr);}
 // Once per boot: the clock synced (syncClock) and 小智's answer for each identity (cloudIdentity).
 namespace {bool clockTried;char cachedUrl[160],cachedToken[160];uint8_t cachedFor[6];const char* cachedOta;}
 bool NativeServices::syncClock(){
@@ -694,13 +697,15 @@ void NativeServices::setCity(const char* heard){
 }
 // The connection's public egress IP can locate any country. Keep service coordinates, even for catalog
 // names: e.g. Portland, Maine and Portland, Oregon share a name but not a location.
-void NativeServices::locate(){
-    status("正在按 IP 查询","loading");
+// Shared by the manual "locate" action (announce=true, drives the foreground UI) and the automatic refresh
+// on link-up (announce=false, silent). Returns true only when a city with valid coordinates was saved.
+bool NativeServices::locateFromIp(char* notice,size_t noticeSize,bool announce){
+    const auto fail=[&](const char* why){if(notice&&noticeSize)fitText(notice,noticeSize,why,strlen(why));if(announce){copy(notice_,why);status("查询失败","error");}return false;};
     char data[768]{};
-    if(!fetch("http://ip-api.com/json/?lang=zh-CN&fields=status,country,countryCode,regionName,city,lat,lon",data,sizeof(data))){copy(notice_,"IP 查询失败，请检查网络");status("查询失败","error");return;}
+    if(!fetch("http://ip-api.com/json/?lang=zh-CN&fields=status,country,countryCode,regionName,city,lat,lon",data,sizeof(data)))return fail("IP 查询失败，请检查网络");
     Json json(cJSON_Parse(data));const char* country=str(json.value,"countryCode");
-    if(strcmp(str(json.value,"status"),"success")){copy(notice_,"IP 查询失败，请稍后重试");status("查询失败","error");return;}
-    if(!validCityCountry(country)){copy(notice_,"IP 没有给出国家，请用语音或手机选择城市");status("查询失败","error");return;}
+    if(strcmp(str(json.value,"status"),"success"))return fail("IP 查询失败，请稍后重试");
+    if(!validCityCountry(country))return fail("IP 没有给出国家，请用语音或手机选择城市");
     char city[sizeof(MediaPrefs::city)]{},province[sizeof(MediaPrefs::province)]{};
     const char* name=str(json.value,"city");fitText(city,sizeof(city),name,strlen(name));simplifyText(city);
     const CityEntry* c=!strcmp(country,"HK")?cityNamed("香港","HK"):!strcmp(country,"MO")?cityNamed("澳门","MO"):cityNamed(city,country);
@@ -710,9 +715,24 @@ void NativeServices::locate(){
         (!strcmp(country,"HK")||!strcmp(country,"MO")||!strcmp(country,"TW"))?"":cityCountryName(country);
     fitText(province,sizeof(province),region.c_str(),region.size());simplifyText(province);
     MediaPrefs prefs{};
-    if(!setMediaCity(prefs,city,country,province,num(json.value,"lat"),num(json.value,"lon"))){copy(notice_,"IP 城市或坐标无效，请用语音或手机选择");status("查询失败","error");return;}
-    if(!mediaSave("prefs",prefs)){copy(notice_,"保存失败");status("保存失败","error");return;}
-    ++mediaPrefsRevision;snprintf(notice_,sizeof(notice_),"按 IP 定位到%s",prefs.city);cityLabel(city_,prefs);status("已定位");
+    if(!setMediaCity(prefs,city,country,province,num(json.value,"lat"),num(json.value,"lon")))return fail("IP 城市或坐标无效，请用语音或手机选择");
+    if(!mediaSave("prefs",prefs))return fail("保存失败");
+    ++mediaPrefsRevision;
+    if(notice&&noticeSize)snprintf(notice,noticeSize,"按 IP 定位到%s",prefs.city);
+    if(announce){snprintf(notice_,sizeof(notice_),"按 IP 定位到%s",prefs.city);cityLabel(city_,prefs);status("已定位");}
+    return true;
+}
+void NativeServices::locate(){
+    status("正在按 IP 查询","loading");
+    locateFromIp(nullptr,0,true);
+}
+// Silent background refresh on link-up. Never touches the foreground status/notice, so it can run on top of any
+// page. Honours the opt-out switch (off by explicit user choice only). Consumes the armed flag either way.
+void NativeServices::autoLocate(){
+    autoLocatePending_=false;
+    if(!allowed_)return;
+    char notice[160];
+    locateFromIp(notice,sizeof(notice),false);
 }
 void NativeServices::cityName(char* out,size_t size)const{
     MediaPrefs prefs{};char label[80];

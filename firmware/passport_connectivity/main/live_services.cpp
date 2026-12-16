@@ -1009,7 +1009,15 @@ bool LiveServices::tick(uint64_t now) {
     }
     hostWasMissing_=hostMissing;
 #ifdef PASSPORT_DEVICE
+    // 每次联网（WiFi / USB PPP link-up）后用出口 IP 静默刷新所在城市与经纬度；受 ip_location 开关控制。
+    // 只武装标志，不立即占用 native：页面 enter 请求优先，等 native 空闲再跑，避免打断前台页面。
+    if(networkReady_&&!previousNetwork_&&native_->locationAllowed())native_->armAutoLocate();
     if(needsInternet(active)&&networkReady_&&!previousNetwork_&&!entered){requestedAt_=now;request("enter");dirty=true;}
+    if(native_->autoLocatePending()&&networkReady_&&!native_->busy()&&uiPreparedFor(active)){
+        native_->consumeAutoLocate();
+        native_->network(true);
+        native_->request(active,runtime_.generation(),0,"autolocate");
+    }
 #endif
     previousNetwork_=networkReady_;
     if(active==App::Daily&&model.dailyWant!=model.dailyBack&&model.dailyWant!=dailyAsked_&&!pending_){

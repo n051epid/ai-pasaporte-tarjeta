@@ -384,7 +384,7 @@ esp_err_t WifiPortal::status(httpd_req_t* request){
     xSemaphoreTake(mutex_,portMAX_DELAY);cJSON_AddStringToObject(json,"phase",phase_);cJSON_AddStringToObject(json,"message",message_);char hex[65];portal::encodeSsid(reinterpret_cast<const uint8_t*>(target_),hex);cJSON_AddStringToObject(json,"ssid_hex",hex);cJSON_AddStringToObject(json,"ip",ip_);xSemaphoreGive(mutex_);
     cJSON_AddBoolToObject(json,"hotspot",enabled_);cJSON_AddStringToObject(json,"hotspot_name",name);cJSON_AddNumberToObject(json,"dns_queries",dnsQueries_);
     cJSON_AddNumberToObject(json,"setup_requests",setupRequests_);
-    uint8_t location=0;nvs_handle_t settings;if(nvs_open("device",NVS_READONLY,&settings)==ESP_OK){nvs_get_u8(settings,"ip_location",&location);nvs_close(settings);}cJSON_AddBoolToObject(json,"ip_location_allowed",location==1);
+    uint8_t location=1;nvs_handle_t settings;if(nvs_open("device",NVS_READONLY,&settings)==ESP_OK){nvs_get_u8(settings,"ip_location",&location);nvs_close(settings);}cJSON_AddBoolToObject(json,"ip_location_allowed",location==1);
     wifi_config_t config{};cJSON_AddBoolToObject(json,"hotspot_open",esp_wifi_get_config(WIFI_IF_AP,&config)==ESP_OK&&config.ap.authmode==WIFI_AUTH_OPEN&&config.ap.password[0]==0);
     cJSON_AddStringToObject(json,"firmware",esp_app_get_description()->version);
     SystemSettings saved{};SettingsStore store;cJSON_AddBoolToObject(json,"bluetooth_enabled",store.load(saved)&&saved.bluetoothEnabled);

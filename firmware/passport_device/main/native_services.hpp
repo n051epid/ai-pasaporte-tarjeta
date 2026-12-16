@@ -27,6 +27,7 @@ class NativeServices {
     AudioPipe& audio_;Reply reply_;void* context_;
     QueueHandle_t actions_{};TaskHandle_t task_{};
     Job pending_{},current_{};bool pendingReady_{},network_{},memoryWaiting_{};int64_t pendingSince_{};
+    std::atomic<bool> autoLocatePending_{false};  // armed on each WiFi/PPP connect; one silent IP refresh per link
     std::atomic<uint32_t> desired_{},owner_{},macroRequest_{};
     std::atomic<bool> finished_{},allowed_{},ready_{},busy_{},online_{};
     std::atomic<unsigned> httpCount_{},httpStatus_{},weatherUpdates_{},chatTx_{},chatRx_{},mediaBytes_{},stackFree_{};
@@ -75,7 +76,7 @@ class NativeServices {
     char spoken_[160]{},notice_[160]{},city_[80]{};int select_{-1};
     char sayText_[256]{};  // 飞书提醒: the message to read aloud, set before its "say" request
     void sayText();
-    void addStock(const char*);void macro();void setCity(const char*);void locate();
+    void addStock(const char*);void macro();void setCity(const char*);void locate();bool locateFromIp(char* notice,size_t noticeSize,bool announce);void autoLocate();
     void work();void home();void chat();void media();void podcast();void words();void news();void rates();void history();void daily();void quake();void flightRadar();void attractions();void hacker();void quiz();void forecast();void stock();void typhoon();void train();bool trainFetch();void homeTrain();int16_t trainLate(const char* station,uint32_t date,unsigned minutes,bool leaving);void hot();bool newsList();void memo();void translate();void sayTranslation();bool hotBoard();bool air(double,double,WeatherForecast&);bool warnings(const MediaPrefs&,WeatherWarning*,uint8_t&,unsigned);bool warningText(const char*,char*,size_t);
     bool playMp3(esp_http_client_handle_t client,uint8_t* bytes,size_t size,int count);
     // 财经新闻 while its page is open (the task's own block): publish() sends the six titles and item newsIndex_
@@ -129,6 +130,12 @@ class NativeServices {
 public:
     NativeServices(AudioPipe& audio,Reply reply,void* context);
     void network(bool ready){network_=ready;}
+    // Armed by the connectivity layer on each WiFi/PPP link-up. Runs one silent IP lookup when a network task
+    // is next free, so an automatic refresh never takes over the foreground page. Consumes the flag either way.
+    void armAutoLocate(){autoLocatePending_=true;}
+    bool autoLocatePending()const{return autoLocatePending_.load();}
+    void consumeAutoLocate(){autoLocatePending_=false;}
+    bool locationAllowed()const{return allowed_.load();}
     bool request(App,uint32_t,uint32_t,const char*);
     void cancel(uint32_t generation){desired_=generation;pendingReady_=false;}
     void poll();

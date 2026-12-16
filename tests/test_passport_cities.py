@@ -54,8 +54,11 @@ double num(const cJSON* o,const char* key){const cJSON* v=cJSON_GetObjectItemCas
 class NativeServices {
 public:
     char notice_[160]{},city_[80]{},stt_[8]{},answer_[8]{};std::string response,phase,state,value;bool network=true;
-    bool failed_=false,listening_=false,asr_=false,transcript=false;int current_=0;
+    bool failed_=false,listening_=false,asr_=false,transcript=false;
+    struct Job{App app{};operator int()const{return 0;}} current_;
+    bool autoLocatePending_=false,allowed_=true;
     void setCity(const char*);void locate();void cityName(char*,size_t)const;
+    bool locateFromIp(char*,size_t,bool);void autoLocate();
     void status(const char*,const char* p="ready");
     bool transcribing()const{return transcript;}
     void publish(int,const char* text,const char* p,const char* v,const char* const* =nullptr){state=text;phase=p;value=v;}
@@ -120,6 +123,15 @@ int main(){
     }
     service.network=false;unsigned before=writes;service.locate();assert(writes==before&&service.phase=="error");
     service.network=true;saveFails=true;service.response=R"({"status":"success","countryCode":"US","city":"Boston","lat":42,"lon":-71})";service.locate();assert(writes==before&&service.phase=="error");saveFails=false;
+    // Silent auto refresh on link-up: saves coords, never announces into the foreground (no notice_/status error),
+    // consumes its arm flag, and honours the opt-out switch.
+    service.response=R"({"status":"success","countryCode":"JP","city":"Tokyo","lat":35.68,"lon":139.69})";
+    service.autoLocatePending_=true;service.allowed_=true;service.phase="";service.state="";before=writes;
+    service.autoLocate();assert(!service.autoLocatePending_&&writes==before+1&&!strcmp(persisted.country,"JP"));assert(service.state.empty()&&service.phase.empty());
+    service.autoLocatePending_=true;service.allowed_=false;before=writes;service.response=R"({"status":"success","countryCode":"US","city":"Boston","lat":42,"lon":-71})";
+    service.autoLocate();assert(!service.autoLocatePending_&&writes==before); // opt-out: flag consumed, no write
+    service.autoLocatePending_=true;service.allowed_=true;before=writes;service.response="not JSON";
+    service.autoLocate();assert(!service.autoLocatePending_&&writes==before); // bad response: silent, no write
     MediaPrefs prefs;const auto unchanged=prefs;
     for(const char* code:{"","U","us","USA","U1"})assert(!setMediaCity(prefs,"test",code,"",0,0));
     assert(!setMediaCity(prefs,"test","US","",NAN,0));assert(!setMediaCity(prefs,"test","US","",0,181));

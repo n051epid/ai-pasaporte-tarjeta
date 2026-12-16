@@ -19,7 +19,13 @@ AI 身份卡原有 364 个中国城市条目继续保留，新增 155 个海外�
 - 手机保存和原生定位共用国家码格式、坐标范围与字段长度校验；失败不覆盖旧城市。IP 名称按国家匹配，坐标始终采用服务返回值；网页读取、搜索和再次保存也保留当前坐标，避免把美国缅因州波特兰误改为俄勒冈州波特兰。
 - 预报新增 `wd` 字段传递查询城市第一天的星期。按服务返回的 ISO 日期计算，不使用 AI 身份卡系统日期推算，支持日期变更线和夏令时边界；旧消息缺少该字段时显示「第 N 天」。
 
-城市坐标来自 [GeoNames cities15000](https://download.geonames.org/export/dump/)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用；中文名和别名经过整理。已有城市数据的 GeoNames 署名继续保留。天气沿用 [Open-Meteo Forecast API](https://open-meteo.com/en/docs)，`timezone=auto` 返回查询城市当地时间。IP 定位沿用无需密钥的 [ip-api JSON 接口](https://ip-api.com/docs/api:json)，由用户在 AI 身份卡主动触发，未增加后台定位。
+城市坐标来自 [GeoNames cities15000](https://download.geonames.org/export/dump/)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用；中文名和别名经过整理。已有城市数据的 GeoNames 署名继续保留。天气沿用 [Open-Meteo Forecast API](https://open-meteo.com/en/docs)，`timezone=auto` 返回查询城市当地时间。IP 定位沿用无需密钥的 [ip-api JSON 接口](https://ip-api.com/docs/api:json)。
+
+## 联网自动定位
+
+每次 WiFi 或 USB PPP 链路建立后，设备会用网络出口 IP 静默刷新所在城市与经纬度（沿用上面的 ip-api 接口，坐标精度约城市级）。这一步不占用、不打断当前页面，也不会弹提示；只是把城市与坐标写入配置，供天气、空气质量、附近景点、航班等需要位置的应用使用。代理、VPN、运营商出口可能让结果偏离所在地。
+
+此行为由「允许按 IP 定位城市」开关控制（NVS `ip_location`，默认开启，即 opt-out）。在电脑助手的开关里可关闭；关闭后不再自动刷新，手动选择（语音 / 手机网页）仍可用，已保存的城市与坐标保持不变。配网页状态接口只读取并展示该开关的当前值。
 
 ## 验证
 
