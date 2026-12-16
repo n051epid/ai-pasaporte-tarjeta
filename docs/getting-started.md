@@ -80,7 +80,7 @@ python3 scripts/gen_i18n.py
 # full（默认）：全部 51 个 App，完整内容
 PASSPORT_APP_SET=full bash scripts/build_passport_suite.sh device
 
-# lite：精简固件（下方清单），用精简字体、裁对讲机，但保留真实音频
+# lite：精简固件（下方清单），只裁剪 App 目录，字体/音频/对讲机全部保留
 PASSPORT_BUILD_DIR=build-lite \
 PASSPORT_APP_SET=lite bash scripts/build_passport_suite.sh device
 
@@ -101,13 +101,13 @@ PASSPORT_APP_SET=no-attractions bash scripts/build_passport_suite.sh device
 | 档位 | 菜单 App | 精简字体 | 音频 | 对讲机 | 菜单页 |
 | --- | --- | --- | --- | --- | --- |
 | `full` / `all` | 全部 51 个 | 否 | 真实 | 保留 | 原六页 |
-| `lite` | 下方 16 个 | 是 | **真实** | 裁掉 | 按分类收拢 |
+| `lite` | 下方 16 个 | 否（完整字体） | **真实** | 保留 | 按分类收拢 |
 | `attractions` | 景点、系统设置 | 是 | no-op | 裁掉 | 单页「景点」 |
 | `no-attractions` | 除景点外 50 个 | 否 | 真实 | 保留 | 原六页 |
-| `custom` | 配置文件指定 | 是（可覆写） | 真实（可覆写） | 视是否开对讲机 | 按分类收拢 |
+| `custom` | 配置文件指定 | 是（可覆写） | 真实（可覆写） | 视配置 | 按分类收拢 |
 
-> `attractions` 档把音频换成 no-op，是因为景点不需要发声；`lite` 档含小智语音、收音机、播客、蓝牙声呐，**必须保留真实音频**，所以两者不同。
-> 精简字体是 GB2312 一级字库，**不含背单词的 IPA 音标**——`lite` 档背单词的音标会显示成方块；需要完整音标请用 `full`。
+> `lite` 档保留完整字体、真实音频和对讲机代码，**只做 App 目录裁剪**：菜单更聚焦，但字体、发声、对讲机这些底层能力一个不少。`attractions` 档才做源码级裁剪（no-op 音频 + 精简字体 + 裁对讲机），因为景点不需要发声。
+> 只有 `attractions` / 开启裁剪的 `custom` 档用 GB2312 一级字库，**不含背单词的 IPA 音标**；`lite` 档用完整字体，音标和冷门字都正常。
 
 ### 3.2 lite 精简固件含哪些 App
 
@@ -136,7 +136,7 @@ Attractions=on   # 景点
 
 ### 3.4 体积
 
-实测 `merged_flash.bin`：`full` 3,902,064 B，`lite` 3,514,224 B，`attractions` 3,240,688 B。`lite` 保留真实音频管线，只换精简字体并裁掉对讲机，比完整版小约 388 KB，又比 `attractions` 大（后者的 no-op 音频省得更多）；`attractions` 相对完整版少约 661 KB / 17%，应用分区空闲从 9% 提到 24%。各 App 的渲染函数仍在二进制里；逐 App 做 `#if` 排除是下一步。
+实测 `merged_flash.bin`：`full` 3,902,064 B，`lite` 3,902,288 B，`attractions` 3,240,688 B。`lite` 只裁剪 App 目录、不裁源码，所以体积和 `full` 基本相同（各 App 的渲染函数仍在二进制里）；它的价值是菜单聚焦、功能明确，而不是省 Flash。真正省体积的是 `attractions` 档的源码级裁剪——相对完整版少约 661 KB / 17%，应用分区空闲从 9% 提到 24%。逐 App 做 `#if` 排除是下一步。
 
 ## 4. 烧录
 
@@ -326,7 +326,7 @@ Logo 是天坛祈年殿剪影，不是图片：字体生成器用 PIL 画宝顶�
 - 明确两个重点应用——黑鸽语音（自建实时语音、设备审批）与景点（附近景点、语音搜索、打卡、我的卡牌、全屏纪念卡与明确的加载反馈）。
 - 身份统一为 MAC，后端唯一 ID 与展示格式分离；token + TOFU 防止他人冒充。
 - App 选装改为逐 App 编译期开关：清单文件每行 `枚举名=on|off`，`passport_app_config.py` 算出 64 位掩码；`PASSPORT_APP_SET=full|lite|attractions|custom|no-attractions`，菜单、手机配置页目录、语音入口和跳页校验统一收口。
-- 新增 `lite` 精简档：身份卡 + 景点 + 小智语音/万年历/倒数日/秒表/天气/地震/汇率/电子书/背单词/收音机/播客/蓝牙声呐/记分牌/手电筒；用精简字体、裁对讲机，但保留真实音频。
+- 新增 `lite` 精简档：身份卡 + 景点 + 小智语音/万年历/倒数日/秒表/天气/地震/汇率/电子书/背单词/收音机/播客/蓝牙声呐/记分牌/手电筒；只裁剪 App 目录，完整字体、真实音频、对讲机全部保留。
 - 源码级裁剪拆成独立旋钮（精简字体 / no-op AudioPipe / 裁对讲机 / 单页菜单）；`attractions` 档减少约 661 KB（17%），行为不变。
 - 「景点卡牌」更名为「景点」，语音保留旧别名。
 - 天坛 logo 放大并做视觉居中/微调，修复显示偏下的问题。
@@ -343,6 +343,6 @@ Logo 是天坛祈年殿剪影，不是图片：字体生成器用 PIL 画宝顶�
 
 **景点提示服务不可用**：检查 WiFi、后端地址、`Device-Id` 和 token；首次合法请求会触发 TOFU 绑定。
 
-**精简字体里生僻字 / 音标变豆腐块**：`lite`、`attractions` 档使用 GB2312 一级字库，不含背单词的 IPA 音标和部分冷门字；完整版字体覆盖更全。需要完整音标或冷门景点名时请用 `full` 档。
+**精简字体里生僻字 / 音标变豆腐块**：`attractions` 档（及开启 `PASSPORT_LITE_FONT=1` 的 `custom` 档）使用 GB2312 一级字库，不含背单词的 IPA 音标和部分冷门字；`full`、`lite` 档都是完整字体，音标和冷门字正常。需要完整音标或冷门景点名时请用 `full` / `lite` 档。
 
 **升级后 token 丢失**：不要擦除或覆盖 NVS（`0x620000`），也不要用别人的整片备份恢复。

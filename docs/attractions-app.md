@@ -77,7 +77,7 @@ PASSPORT_APP_SET=no-attractions ./scripts/build_passport_suite.sh device  # 完�
 | `custom` | 配置文件指定 | 视是否开景点 |
 | `no-attractions` | 除景点外的 50 个 | 不识别，视为未知页面 |
 
-`attractions` 模式下首屏只有一页「景点」，还保留 Home / 菜单 / 语音指令 / 系统设置这些运行时页面。源码级裁剪已拆成独立旋钮（精简字体 / no-op AudioPipe / 裁对讲机 / 单页菜单）：`attractions` 档四项全开（含 no-op 音频，因为景点不发声），`lite` 档用精简字体 + 裁对讲机但保留真实音频。完整版约 3.84 MB，独立精简版约 3.18 MB（少约 646 KB，17%），应用分区剩余空间从 9% 提升到 24%。其他 app 的渲染函数仍编进二进制；逐个 app 加 `#if` 是下一步。
+`attractions` 模式下首屏只有一页「景点」，还保留 Home / 菜单 / 语音指令 / 系统设置这些运行时页面。源码级裁剪已拆成独立旋钮（精简字体 / no-op AudioPipe / 裁对讲机 / 单页菜单）：`attractions` 档四项全开（含 no-op 音频，因为景点不发声），`lite` 档四项全关——只裁剪 App 目录，完整字体、真实音频、对讲机全部保留。实测 `merged_flash.bin`：`full` 3,902,064 B、`lite` 3,902,288 B（基本等同于完整版）、`attractions` 3,240,688 B（少约 661 KB / 17%，应用分区空闲从 9% 提到 24%）。其他 app 的渲染函数仍编进二进制；逐个 app 加 `#if` 是下一步。
 
 用 esptool 只写应用分区即可，**不要覆盖 NVS**（token 和身份都存在那里）：
 

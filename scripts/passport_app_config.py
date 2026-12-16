@@ -168,7 +168,8 @@ def resolve(app_set: str, apps_file: str | None, values: dict[str, int]) -> str:
         font, audio, walkie, single = 1, 1, 1, 1
     elif app_set == "lite":
         mask = mask_of(LITE_APPS, values)
-        font, audio, walkie, single = 1, 0, 1, 0
+        # 精简档只做 App 目录裁剪：完整字体、真实音频、对讲机代码、多页菜单全部保留。
+        font, audio, walkie, single = 0, 0, 0, 0
     elif app_set == "custom":
         path = Path(apps_file) if apps_file else ROOT / "config/apps/custom.txt"
         if not path.is_absolute():

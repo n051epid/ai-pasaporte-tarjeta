@@ -42,7 +42,8 @@ if [[ "${SIM_ENGLISH:-}" == 1 ]]; then BUILD_DIR=build-en;BUILD_ARGS=(-B build-e
 # PASSPORT_APP_SET picks the compile-time app catalogue:
 #   full / all     every app (default)
 #   lite          身份卡 + 景点 + 小智语音/万年历/倒数日/秒表/天气/地震/汇率/电子书/
-#                 背单词/收音机/播客/蓝牙声呐/记分牌/手电筒 (GB2312 font, real audio, no walkie)
+#                 背单词/收音机/播客/蓝牙声呐/记分牌/手电筒 (full font, real audio, walkie kept;
+#                 catalogue-only trim — no source-level cuts)
 #   attractions   景点 only, single-page (the original standalone build; also stubs audio)
 #   no-attractions full minus 景点
 #   custom        per-app on/off from PASSPORT_APPS_FILE (default config/apps/custom.txt)
