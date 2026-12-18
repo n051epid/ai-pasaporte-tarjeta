@@ -96,22 +96,23 @@ void initCard(lv_obj_t* screen){
     auto* frame=panel(card,8,avatarTop,kAvatarWidth+2,avatarHeight,0x0b3446,6,0x2d7d96);
     if(id.hasAvatar){auto* avatar=lv_image_create(frame);lv_image_set_src(avatar,&id.avatar);lv_obj_set_pos(avatar,0,0);}
     else{auto* initial=text(frame,0,40,kAvatarWidth,&lv_font_montserrat_48,green);lv_obj_set_style_text_align(initial,LV_TEXT_ALIGN_CENTER,0);char first[2]{h.name[0]&&ascii(h.name)?h.name[0]:'?',0};lv_label_set_text(initial,first);}
-    const int x=118,width=96;
+    const int x=124,width=90;                          // 与头像框(x=8..114)之间留 10px 空隙
     const lv_font_t* capFont=&lv_font_montserrat_14;
-    const lv_font_t* nameFont=ascii(h.name)?&lv_font_montserrat_24:LV_FONT_DEFAULT;
+    // 姓名与职位用同一字体同一字号：全英文时都用 Montserrat 24，否则都用默认中文字体，保持两者完全一致。
+    const lv_font_t* valueFont=(ascii(h.name)&&ascii(h.title))?&lv_font_montserrat_24:LV_FONT_DEFAULT;
     const int capH=lv_font_get_line_height(capFont);   // 16
-    const int groups[3]={capH+lv_font_get_line_height(nameFont),   // NAME + 姓名
-                         capH+lv_font_get_line_height(LV_FONT_DEFAULT), // TITLE + 职位
-                         capH+capH};                                // NO. + 号码
+    const int valueH=lv_font_get_line_height(valueFont);
+    const int groupH=capH+valueH;
+    const int groups[3]={groupH,groupH,capH+capH};     // NAME / TITLE 同高，NO. 为 14 号号码
     const int spare=avatarHeight-groups[0]-groups[1]-groups[2];
     const int gap1=spare/2,gap2=spare-gap1;            // 两个组间隙，余数补给后者以精确贴底
     auto caption=[&](int y,const char* value){auto* c=text(card,x,y,width,capFont,muted);lv_label_set_text(c,value);};
     int y=avatarTop;
     caption(y,"NAME");
-    auto* name=text(card,x,y+capH,width,nameFont,white);lv_label_set_text(name,h.name);
+    auto* name=text(card,x,y+capH,width,valueFont,white);lv_label_set_text(name,h.name);
     y+=groups[0]+gap1;
     caption(y,"TITLE");
-    auto* title=text(card,x,y+capH,width,LV_FONT_DEFAULT,white);lv_label_set_long_mode(title,LV_LABEL_LONG_CLIP);lv_label_set_text(title,h.title);
+    auto* title=text(card,x,y+capH,width,valueFont,white);lv_label_set_long_mode(title,LV_LABEL_LONG_CLIP);lv_label_set_text(title,h.title);
     y+=groups[1]+gap2;
     caption(y,"NO.");
     auto* number=text(card,x,y+capH,width,capFont,green);lv_label_set_long_mode(number,LV_LABEL_LONG_CLIP);lv_label_set_text(number,id.number);
