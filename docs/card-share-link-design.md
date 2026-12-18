@@ -23,9 +23,9 @@
 | 入口 | 路径前缀 | 状态 | 鉴权 |
 | --- | --- | --- | --- |
 | 胸牌固件 | `/api/badge/attractions/*` | ✅ 保留，唯一打卡入口 | `Device-Id` + Bearer token + TOFU，每设备独立 |
-| 网页 `/attractions` + `/api/attractions/*` | — | ⛔ 已关闭（对外 404） | — |
+| 网页 `/attractions` + `/api/attractions/*` | — | ⛔ 页面路由已删除；遗留 API 对外 404 | — |
 
-关闭方式：`admin/app.py` 中间件 `web_attractions_gate` 按环境变量 `WEB_ATTRACTIONS_ENABLED` 拦截（默认 `0`，关闭），页面 `/attractions` 与全部 `/api/attractions/*` 返回 404；首页「景点卡牌」入口链接已移除。固件与分享路径不在拦截范围内。将来若要恢复，设 `WEB_ATTRACTIONS_ENABLED=1` 重启即可。
+网页打卡页面路由 `/attractions` 与其内联页面已于 2026-12-18 从后端源码删除（官网改版后彻底废弃）。遗留的 `/api/attractions/*` 仍由 `admin/app.py` 中间件 `web_attractions_gate` 按 `WEB_ATTRACTIONS_ENABLED`（默认 `0`）拦截为 404；首页「景点卡牌」入口链接已移除。固件 `/api/badge/attractions/*` 与分享 `/c/{token}` 路径不在拦截范围内。
 
 冒烟验证（内外网一致）：网页入口 404、首页 200、固件接口匿名 422、分享 `/c/{token}` 与 `/image.png` 200。
 
