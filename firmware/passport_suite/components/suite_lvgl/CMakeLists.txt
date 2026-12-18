@@ -6,7 +6,8 @@ if(NOT EXISTS "${LVGL_ROOT}/src/lvgl.h")
 endif()
 file(GLOB_RECURSE LVGL_SOURCES "${LVGL_ROOT}/src/*.c" "${LVGL_ROOT}/src/*.cpp")
 list(APPEND LVGL_SOURCES "${CMAKE_CURRENT_LIST_DIR}/montserrat_14.c" "${CMAKE_CURRENT_LIST_DIR}/montserrat_20.c"
-    "${CMAKE_CURRENT_LIST_DIR}/montserrat_24.c" "${CMAKE_CURRENT_LIST_DIR}/montserrat_24_regular.c" "${CMAKE_CURRENT_LIST_DIR}/montserrat_48.c")
+    "${CMAKE_CURRENT_LIST_DIR}/montserrat_20_regular.c" "${CMAKE_CURRENT_LIST_DIR}/montserrat_24.c"
+    "${CMAKE_CURRENT_LIST_DIR}/montserrat_24_regular.c" "${CMAKE_CURRENT_LIST_DIR}/montserrat_48.c")
 if(CMAKE_PROJECT_NAME STREQUAL "passport_device" OR CMAKE_PROJECT_NAME STREQUAL "passport_suite")
   list(REMOVE_ITEM LVGL_SOURCES "${LVGL_ROOT}/src/stdlib/builtin/lv_mem_core_builtin.c")
   list(APPEND LVGL_SOURCES "${CMAKE_CURRENT_LIST_DIR}/ui_memory_core.c")

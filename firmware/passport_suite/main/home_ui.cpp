@@ -102,8 +102,9 @@ void initCard(lv_obj_t* screen){
     const lv_font_t* valueFont=(ascii(h.name)&&ascii(h.title))?&lv_font_montserrat_24_regular:LV_FONT_DEFAULT;
     const int capH=lv_font_get_line_height(capFont);   // 16
     const int valueH=lv_font_get_line_height(valueFont);
+    const int numberH=lv_font_get_line_height(&lv_font_montserrat_20_regular); // 22
     const int groupH=capH+valueH;
-    const int groups[3]={groupH,groupH,capH+capH};     // NAME / TITLE 同高，NO. 为 14 号号码
+    const int groups[3]={groupH,groupH,capH+numberH};  // NAME / TITLE 同高，NO. 为 20 号 Regular 工号
     const int spare=avatarHeight-groups[0]-groups[1]-groups[2];
     const int gap1=spare/2,gap2=spare-gap1;            // 两个组间隙，余数补给后者以精确贴底
     auto caption=[&](int y,const char* value){auto* c=text(card,x,y,width,capFont,muted);lv_label_set_text(c,value);};
@@ -115,7 +116,7 @@ void initCard(lv_obj_t* screen){
     auto* title=text(card,x,y+capH,width,valueFont,white);lv_label_set_long_mode(title,LV_LABEL_LONG_CLIP);lv_label_set_text(title,h.title);
     y+=groups[1]+gap2;
     caption(y,"NO.");
-    auto* number=text(card,x,y+capH,width,capFont,green);lv_label_set_long_mode(number,LV_LABEL_LONG_CLIP);lv_label_set_text(number,id.number);
+    auto* number=text(card,x,y+capH,width,&lv_font_montserrat_20_regular,green);lv_label_set_long_mode(number,LV_LABEL_LONG_CLIP);lv_label_set_text(number,id.number);
     panel(card,12,204,200,1,line,0,0);
     auto* motto=text(card,12,209,200,LV_FONT_DEFAULT,muted);lv_obj_set_height(motto,20);lv_label_set_text(motto,h.motto);
 }
