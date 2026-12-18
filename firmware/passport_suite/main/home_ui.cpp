@@ -88,24 +88,33 @@ void initCard(lv_obj_t* screen){
     panel(card,12,30,200,1,line,0,0);
     if(!id.valid){placeholder(card,90,id.busy?"正在更新身份卡":"尚未导入身份卡",id.busy?"请保持手机连接 Passport 热点":"设置 → WiFi 配置，用手机网页填写姓名、头像和签名");return;}
     const auto& h=id;
-    // 中间块在两条分隔线(y=30 / y=204)之间垂直居中；头像与文字共用同一条水平中心线，
-    // 头像不再贴顶、末行号码也不再单独垂在头像下方。
+    // 中间块在两条分隔线(y=30 / y=204)之间垂直居中；右侧文字块与头像框共用同一组上下边缘。
+    // 三组 caption+值按字体实际行高排布，剩余空间均分为组间隙，末行底边与头像框底边严格对齐。
     const int middleCenter=(31+203)/2;                 // 117
-    const int textHeight=148;                          // NAME 行顶到号码行底
-    const int textTop=middleCenter-textHeight/2;       // 43
-    const int avatarHeight=kAvatarHeight+2;
-    const int avatarTop=middleCenter-avatarHeight/2;   // 52
+    const int avatarHeight=kAvatarHeight+2;            // 130
+    const int avatarTop=middleCenter-avatarHeight/2;   // 52，头像框 y=52..182
     auto* frame=panel(card,8,avatarTop,kAvatarWidth+2,avatarHeight,0x0b3446,6,0x2d7d96);
     if(id.hasAvatar){auto* avatar=lv_image_create(frame);lv_image_set_src(avatar,&id.avatar);lv_obj_set_pos(avatar,0,0);}
     else{auto* initial=text(frame,0,40,kAvatarWidth,&lv_font_montserrat_48,green);lv_obj_set_style_text_align(initial,LV_TEXT_ALIGN_CENTER,0);char first[2]{h.name[0]&&ascii(h.name)?h.name[0]:'?',0};lv_label_set_text(initial,first);}
     const int x=118,width=96;
-    auto caption=[&](int y,const char* value){auto* c=text(card,x,y,width,&lv_font_montserrat_14,muted);lv_label_set_text(c,value);};
-    caption(textTop,"NAME");
-    auto* name=text(card,x,textTop+16,width,ascii(h.name)?&lv_font_montserrat_24:LV_FONT_DEFAULT,white);lv_label_set_text(name,h.name);
-    caption(textTop+52,"TITLE");
-    auto* title=text(card,x,textTop+68,width,LV_FONT_DEFAULT,white);lv_obj_set_height(title,40);lv_label_set_long_mode(title,LV_LABEL_LONG_WRAP);lv_label_set_text(title,h.title);
-    caption(textTop+114,"NO.");
-    auto* number=text(card,x,textTop+130,width,&lv_font_montserrat_14,green);lv_label_set_long_mode(number,LV_LABEL_LONG_CLIP);lv_label_set_text(number,id.number);
+    const lv_font_t* capFont=&lv_font_montserrat_14;
+    const lv_font_t* nameFont=ascii(h.name)?&lv_font_montserrat_24:LV_FONT_DEFAULT;
+    const int capH=lv_font_get_line_height(capFont);   // 16
+    const int groups[3]={capH+lv_font_get_line_height(nameFont),   // NAME + 姓名
+                         capH+lv_font_get_line_height(LV_FONT_DEFAULT), // TITLE + 职位
+                         capH+capH};                                // NO. + 号码
+    const int spare=avatarHeight-groups[0]-groups[1]-groups[2];
+    const int gap1=spare/2,gap2=spare-gap1;            // 两个组间隙，余数补给后者以精确贴底
+    auto caption=[&](int y,const char* value){auto* c=text(card,x,y,width,capFont,muted);lv_label_set_text(c,value);};
+    int y=avatarTop;
+    caption(y,"NAME");
+    auto* name=text(card,x,y+capH,width,nameFont,white);lv_label_set_text(name,h.name);
+    y+=groups[0]+gap1;
+    caption(y,"TITLE");
+    auto* title=text(card,x,y+capH,width,LV_FONT_DEFAULT,white);lv_label_set_long_mode(title,LV_LABEL_LONG_CLIP);lv_label_set_text(title,h.title);
+    y+=groups[1]+gap2;
+    caption(y,"NO.");
+    auto* number=text(card,x,y+capH,width,capFont,green);lv_label_set_long_mode(number,LV_LABEL_LONG_CLIP);lv_label_set_text(number,id.number);
     panel(card,12,204,200,1,line,0,0);
     auto* motto=text(card,12,209,200,LV_FONT_DEFAULT,muted);lv_obj_set_height(motto,20);lv_label_set_text(motto,h.motto);
 }
