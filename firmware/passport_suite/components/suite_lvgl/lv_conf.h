@@ -23,7 +23,7 @@
 #define LV_FONT_MONTSERRAT_48 0
 #define LV_USE_FONT_COMPRESSED 1
 #define LV_FONT_CUSTOM_DECLARE LV_FONT_DECLARE(passport_ui_font) LV_FONT_DECLARE(lv_font_montserrat_14) \
-    LV_FONT_DECLARE(lv_font_montserrat_20) LV_FONT_DECLARE(lv_font_montserrat_24) LV_FONT_DECLARE(lv_font_montserrat_48)
+    LV_FONT_DECLARE(lv_font_montserrat_20) LV_FONT_DECLARE(lv_font_montserrat_24) LV_FONT_DECLARE(lv_font_montserrat_24_regular) LV_FONT_DECLARE(lv_font_montserrat_48)
 #define LV_FONT_DEFAULT &passport_ui_font
 #define LV_ASSERT_HANDLER_INCLUDE <stdlib.h>
 #define LV_ASSERT_HANDLER abort();

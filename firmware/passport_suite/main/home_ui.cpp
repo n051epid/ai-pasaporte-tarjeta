@@ -98,8 +98,8 @@ void initCard(lv_obj_t* screen){
     else{auto* initial=text(frame,0,40,kAvatarWidth,&lv_font_montserrat_48,green);lv_obj_set_style_text_align(initial,LV_TEXT_ALIGN_CENTER,0);char first[2]{h.name[0]&&ascii(h.name)?h.name[0]:'?',0};lv_label_set_text(initial,first);}
     const int x=124,width=90;                          // 与头像框(x=8..114)之间留 10px 空隙
     const lv_font_t* capFont=&lv_font_montserrat_14;
-    // 姓名与职位用同一字体同一字号：全英文时都用 Montserrat 24，否则都用默认中文字体，保持两者完全一致。
-    const lv_font_t* valueFont=(ascii(h.name)&&ascii(h.title))?&lv_font_montserrat_24:LV_FONT_DEFAULT;
+    // 姓名与职位用同一字体同一字号：全英文时都用 Montserrat 24 Regular（比 Medium 细一档），否则都用默认中文字体。
+    const lv_font_t* valueFont=(ascii(h.name)&&ascii(h.title))?&lv_font_montserrat_24_regular:LV_FONT_DEFAULT;
     const int capH=lv_font_get_line_height(capFont);   // 16
     const int valueH=lv_font_get_line_height(valueFont);
     const int groupH=capH+valueH;
