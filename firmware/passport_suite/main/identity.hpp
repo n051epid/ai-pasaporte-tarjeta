@@ -8,7 +8,7 @@ namespace passport {
 // Header: "PPID", version, CRC32 of [16, kIdentityBytes), flags, then UTF-8 text.
 // number starts at byte 304, after the original name/title/motto. Older cards leave it empty.
 constexpr uint32_t kIdentityAvatarOffset = 0x1000, kIdentityPhotoOffset = 0x10000;
-constexpr int kAvatarWidth = 96, kAvatarHeight = 156, kPhotoWidth = 240, kPhotoHeight = 320;
+constexpr int kAvatarWidth = 104, kAvatarHeight = 128, kPhotoWidth = 240, kPhotoHeight = 320;
 constexpr uint32_t kIdentityBytes = kIdentityPhotoOffset + kPhotoWidth * kPhotoHeight * 2;
 struct IdentityHeader { char magic[4]; uint32_t version, crc, flags; char name[64], title[64], motto[160], number[16]; };
 struct Identity {

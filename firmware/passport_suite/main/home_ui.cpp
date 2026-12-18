@@ -88,9 +88,9 @@ void initCard(lv_obj_t* screen){
     panel(card,12,30,200,1,line,0,0);
     if(!id.valid){placeholder(card,90,id.busy?"正在更新身份卡":"尚未导入身份卡",id.busy?"请保持手机连接 Passport 热点":"设置 → WiFi 配置，用手机网页填写姓名、头像和签名");return;}
     const auto& h=id;
-    auto* frame=panel(card,11,40,kAvatarWidth+2,kAvatarHeight+2,0x0b3446,6,0x2d7d96);
+    auto* frame=panel(card,8,40,kAvatarWidth+2,kAvatarHeight+2,0x0b3446,6,0x2d7d96);
     if(id.hasAvatar){auto* avatar=lv_image_create(frame);lv_image_set_src(avatar,&id.avatar);lv_obj_set_pos(avatar,0,0);}
-    else{auto* initial=text(frame,0,60,kAvatarWidth,&lv_font_montserrat_48,green);lv_obj_set_style_text_align(initial,LV_TEXT_ALIGN_CENTER,0);char first[2]{h.name[0]&&ascii(h.name)?h.name[0]:'?',0};lv_label_set_text(initial,first);}
+    else{auto* initial=text(frame,0,40,kAvatarWidth,&lv_font_montserrat_48,green);lv_obj_set_style_text_align(initial,LV_TEXT_ALIGN_CENTER,0);char first[2]{h.name[0]&&ascii(h.name)?h.name[0]:'?',0};lv_label_set_text(initial,first);}
     const int x=118,width=96;
     auto caption=[&](int y,const char* value){auto* c=text(card,x,y,width,&lv_font_montserrat_14,muted);lv_label_set_text(c,value);};
     caption(42,"NAME");

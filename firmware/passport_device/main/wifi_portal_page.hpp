@@ -24,7 +24,7 @@ inline constexpr char page[]=R"PORTAL(<!doctype html>
 <div id="card-panel" role="tabpanel" aria-labelledby="tab-card" hidden>
 <h1>身份卡与照片</h1><p class="muted">在设备主页按上下键，可切换到身份卡或全屏照片。选图后拖动方框，选择要显示的区域。</p>
 <form id="card-form" class="card" novalidate><div class="previews">
-<figure><canvas id="avatar-canvas" width="96" height="156" role="img" aria-label="头像预览"></canvas><figcaption>头像</figcaption><label class="file">选择头像<input type="file" id="avatar-file" accept="image/*"></label></figure>
+<figure><canvas id="avatar-canvas" width="104" height="128" role="img" aria-label="头像预览"></canvas><figcaption>头像</figcaption><label class="file">选择头像<input type="file" id="avatar-file" accept="image/*"></label></figure>
 <figure><canvas id="photo-canvas" width="240" height="320" role="img" aria-label="全屏照片预览"></canvas><figcaption>全屏照片</figcaption><label class="file">选择照片<input type="file" id="photo-file" accept="image/*"></label></figure></div>
 <label for="name">姓名</label><input id="name" maxlength="63" autocomplete="name" required>
 <label for="title">头衔</label><input id="title" maxlength="63" autocomplete="organization-title">
@@ -112,7 +112,7 @@ function show(prefix,message,kind=''){const box=$(prefix+'-feedback');box.hidden
 const tabs=[['tab-wifi','wifi-panel'],['tab-card','card-panel'],['tab-bt','bt-panel'],['tab-media','media-panel'],['tab-rate','rate-panel'],['tab-wheel','wheel-panel'],['tab-menu','menu-panel']];
 for(const [tab,panel] of tabs)$(tab).onclick=()=>{for(const [other,area] of tabs){$(other).setAttribute('aria-selected',String(other===tab));$(area).hidden=other!==tab;}if(panel==='card-panel')loadCard();if(panel==='bt-panel')loadBluetooth();if(panel==='media-panel'){loadMedia();loadPods();}if(panel==='rate-panel'){loadRates();loadStocks();}if(panel==='wheel-panel')loadWheel();if(panel==='menu-panel')PassportMenu.mount($('menu-editor'));};
 // Same layout as scripts/pack_passport_identity.py and firmware identity.hpp.
-const AW=96,AH=156,PW=240,PH=320,AVATAR=0x1000,PHOTO=0x10000,TOTAL=PHOTO+PW*PH*2;let image=null,cardLoaded=false,cardBusy=false;
+const AW=104,AH=128,PW=240,PH=320,AVATAR=0x1000,PHOTO=0x10000,TOTAL=PHOTO+PW*PH*2;let image=null,cardLoaded=false,cardBusy=false;
 function crc32(bytes){let crc=-1;for(let i=0;i<bytes.length;i++){crc^=bytes[i];for(let k=0;k<8;k++)crc=crc&1?(crc>>>1)^0xedb88320:crc>>>1;}return (crc^-1)>>>0;}
 function text(offset,size){const raw=image.subarray(offset,offset+size);const end=raw.indexOf(0);return new TextDecoder().decode(raw.subarray(0,end<0?size:end));}
 function storedNumber(){const raw=image.subarray(304,320);const end=raw.indexOf(0);if(end<=0)return '';for(let i=0;i<end;i++)if(raw[i]<0x20)return '';return new TextDecoder().decode(raw.subarray(0,end));}
