@@ -425,8 +425,8 @@ void hostTask(void*) { nimble_port_run(); hostStopped = true; nimble_port_freert
 int bleStart() {
     if (bt) return 0;
 #ifdef PASSPORT_DEVICE
-    // USB replaces BLE for the computer functions, but only BLE can type on the PPT computer.
-    if(board::usbConnected()&&runtime.active()!=App::Slides&&runtime.active()!=App::Sonar)return -4;
+    // USB replaces BLE for the computer functions, but only BLE can type on the PPT / lock computer.
+    if(board::usbConnected()&&runtime.active()!=App::Slides&&runtime.active()!=App::PassLkr&&runtime.active()!=App::Sonar)return -4;
     if(!bleCompanion.start())return -5;
 #endif
     esp_log_level_set("NimBLE", ESP_LOG_INFO);
@@ -742,6 +742,8 @@ bool sendSlideKey(SlideKey key){
     case SlideKey::Next:return slidesBle.tap(0,BleSlides::Right);
     case SlideKey::Black:return slidesBle.tap(0,BleSlides::B);
     case SlideKey::End:return slidesBle.tap(0,BleSlides::Escape);
+    case SlideKey::Lock:return slidesBle.lockScreen();
+    case SlideKey::Unlock:return slidesBle.unlock();
     case SlideKey::Start:{
         bool ok=slidesBle.tap(0,BleSlides::F5);vTaskDelay(pdMS_TO_TICKS(200));
         ok&=slidesBle.tap(BleSlides::Gui|BleSlides::Shift,BleSlides::Return);vTaskDelay(pdMS_TO_TICKS(200));
@@ -840,12 +842,23 @@ int execute(const char* name) {
     // Long presses: the menu turns a page, the calendar steps a month, the sonar switches its filter,
     // the WiFi toolbox and the sound page change tab, the motion monitor turns its alarm on or off.
     // 白噪音 sets the volume with them, 闹钟 the hour; 语音笔记 deletes the open note with a long Down; 状态牌 switches 常亮.
-    if ((previous==App::Menu||previous==App::Calendar||previous==App::Sonar||previous==App::Wifi||previous==App::Sound||previous==App::Motion||previous==App::Noise||previous==App::Alarm||previous==App::Memo||previous==App::Status||previous==App::Wheel||previous==App::Todo||previous==App::Ledger||previous==App::Calc||previous==App::Rate||previous==App::Countdown||previous==App::Walkie||previous==App::Score||previous==App::Book||previous==App::Health||previous==App::Train)&&(!strcmp(name,"ap_on")||!strcmp(name,"settings"))) {
+    if ((previous==App::Menu||previous==App::Calendar||previous==App::Sonar||previous==App::Wifi||previous==App::Sound||previous==App::Motion||previous==App::Noise||previous==App::Alarm||previous==App::Memo||previous==App::Status||previous==App::Wheel||previous==App::Todo||previous==App::Ledger||previous==App::Calc||previous==App::Rate||previous==App::Countdown||previous==App::Walkie||previous==App::Score||previous==App::Book||previous==App::Health||previous==App::Train||previous==App::Fishing)&&(!strcmp(name,"ap_on")||!strcmp(name,"settings"))) {
         runtime.longKey(!strcmp(name,"ap_on"),now);
 #ifdef PASSPORT_DEVICE
         if(previous==App::Noise&&!board::setVolume(runtime.model.volume)){runtime.model.volume=board::volume();return -10;}
 #endif
         return 0;
+    }
+    // 一键锁屏: long Down types the stored unlock password; long Confirm ("back") returns to the menu as everywhere else.
+    if (previous==App::PassLkr&&!strcmp(name,"settings")) {
+        runtime.slideKey(SlideKey::Unlock,now);
+#ifdef PASSPORT_DEVICE
+        if(!slidesBle.hasPassword()){strcpy(runtime.model.lastNotice,"请先在网页配网设置解锁密码");return -8;}
+        runtime.model.slidesFailed=!sendSlideKey(SlideKey::Unlock);
+        return runtime.model.slidesFailed?-7:0;
+#else
+        return 0;
+#endif
     }
     if (!strcmp(name,"up")) runtime.key(Key::Up,now);
     else if (!strcmp(name,"down")) runtime.key(Key::Down,now);
@@ -916,7 +929,8 @@ int execute(const char* name) {
             if(runtime.model.volume!=volumeBefore&&!board::setVolume(runtime.model.volume)){runtime.model.volume=volumeBefore;strcpy(runtime.model.lastNotice,"保存失败，请重试");return -10;}
         }
         if((voiceChat(previous)||previous==App::Radio||previous==App::Podcast||previous==App::Walkie)&&(!strcmp(name,"up")||!strcmp(name,"down"))&&!board::setVolume(runtime.model.volume)){runtime.model.volume=board::volume();return -10;}
-        if(previous==App::Slides&&(!strcmp(name,"up")||!strcmp(name,"down")||!strcmp(name,"ok"))){runtime.model.slidesFailed=!sendSlideKey(runtime.model.slidesLast);if(runtime.model.slidesFailed)return -7;}
+        if((previous==App::Slides&&(!strcmp(name,"up")||!strcmp(name,"down")||!strcmp(name,"ok")))||
+           (previous==App::PassLkr&&!strcmp(name,"up"))){runtime.model.slidesFailed=!sendSlideKey(runtime.model.slidesLast);if(runtime.model.slidesFailed)return -7;}
 #endif
         if(!strcmp(name,"ok")) live.action(Key::Confirm);
         if(!strcmp(name,"up")) live.action(Key::Up);
@@ -1009,7 +1023,7 @@ extern "C" void app_main() {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     // /app_state builds a bounded 2 KiB JSON snapshot; simulator and badge need the same stack budget.
     config.stack_size = 6144;
-    config.max_uri_handlers = 26;  // 22 + /content/* + /book + /health + /language
+    config.max_uri_handlers = 28;  // 27 registered handlers (/lockpw included) + headroom
     config.uri_match_fn=httpd_uri_match_wildcard;
 #ifdef PASSPORT_DEVICE
     config.lru_purge_enable=true;
@@ -1069,7 +1083,8 @@ extern "C" void app_main() {
     action.method = HTTP_POST;
     action.handler = [](httpd_req_t *request) -> esp_err_t {
         const bool bluetoothSetup = !strcmp(request->uri, "/bluetooth");
-        const bool setup = !strcmp(request->uri, "/wifi") || bluetoothSetup;
+        const bool lockPwSetup = !strcmp(request->uri, "/lockpw");
+        const bool setup = !strcmp(request->uri, "/wifi") || bluetoothSetup || lockPwSetup;
         bool permitted = board::authorized(request);
         if (setup) {
             permitted = wifiPortal.acceptsSetup(request);
@@ -1106,7 +1121,7 @@ extern "C" void app_main() {
             return httpd_resp_send_err(request, HTTPD_400_BAD_REQUEST, "command");
         }
         cmd.id = setup ? 0 : static_cast<unsigned>(id->valuedouble);
-        snprintf(cmd.name, sizeof(cmd.name), "%s", bluetoothSetup ? "set_bluetooth" : setup ? "configure_wifi" : name->valuestring);
+        snprintf(cmd.name, sizeof(cmd.name), "%s", lockPwSetup ? "set_lock_pw" : bluetoothSetup ? "set_bluetooth" : setup ? "configure_wifi" : name->valuestring);
         const char *allowed[] = {"up",
                                  "down",
                                  "ok",
@@ -1121,7 +1136,7 @@ extern "C" void app_main() {
                                  "ble_off",
                                  "scan",
                                  "ppp_probe",
-                                 "configure_wifi","refresh_service","set_bluetooth","status_labels","countdowns","qr_code"};
+                                 "configure_wifi","refresh_service","set_bluetooth","set_lock_pw","status_labels","countdowns","qr_code"};
         bool known = false;
         for (auto *value : allowed)
             known |= !strcmp(value, cmd.name);
@@ -1138,6 +1153,15 @@ extern "C" void app_main() {
             const auto* enabled=cJSON_GetObjectItemCaseSensitive(object,"enabled");
             if(!cJSON_IsBool(enabled)){cJSON_Delete(object);return httpd_resp_send_err(request,HTTPD_400_BAD_REQUEST,"bluetooth");}
             cmd.bluetooth=cJSON_IsTrue(enabled)?1:0;
+        }
+        if (!strcmp(cmd.name, "set_lock_pw")) {
+            const auto* password=cJSON_GetObjectItemCaseSensitive(object,"password");
+            if(!cJSON_IsString(password)||strlen(password->valuestring)>BleSlides::kMaxPassword){
+                cJSON_Delete(object);return httpd_resp_send_err(request,HTTPD_400_BAD_REQUEST,"lock password");
+            }
+            for(const unsigned char* p=reinterpret_cast<const unsigned char*>(password->valuestring);*p;++p)
+                if(*p<32||*p>126){cJSON_Delete(object);return httpd_resp_send_err(request,HTTPD_400_BAD_REQUEST,"lock password");}
+            strcpy(cmd.password,password->valuestring);
         }
         if (!strcmp(cmd.name, "configure_wifi")) {
             auto *ssid = cJSON_GetObjectItemCaseSensitive(object, "ssid");
@@ -1164,6 +1188,8 @@ extern "C" void app_main() {
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &action));
     action.uri = "/bluetooth";
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &action));
+    action.uri = "/lockpw";
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &action));
     wifiPortal.init(server,apNetif);
 #endif
     uint64_t last = 0;
@@ -1180,7 +1206,7 @@ extern "C" void app_main() {
         const bool usb = board::usbConnected();
         if(runtime.connected()!=usb&&needsComputer(runtime.active())){dictationBle.cancel();live.reconnectComputer();}
         dictationBle.usbMode(usb);
-        if(usb&&runtime.active()!=App::Slides&&runtime.active()!=App::Sonar){if(bt)bleStop();restoreBleAfterAudio=false;}
+        if(usb&&runtime.active()!=App::Slides&&runtime.active()!=App::PassLkr&&runtime.active()!=App::Sonar){if(bt)bleStop();restoreBleAfterAudio=false;}
         if (runtime.connected() && !usb)
             pppLink.linkLost();
         runtime.connection(usb, nowBoard);
@@ -1191,7 +1217,7 @@ extern "C" void app_main() {
             nextPppStart = esp_timer_get_time() + 3000000;
         }
         char inputPairCode[7]{};uint32_t inputPairEpoch{};const bool inputPairing=board::pairCode(inputPairCode,&inputPairEpoch);
-        board::keyMode(voiceChat(runtime.active()),runtime.generation()*8+static_cast<unsigned>(runtime.model.settingsPage)+(runtime.active()==App::Menu?menuService.revision()*64:0),runtime.power(nowBoard)==Power::Awake||runtime.active()==App::Slides,inputPairEpoch,runtime.active()==App::Home&&!inputPairing);
+        board::keyMode(voiceChat(runtime.active()),runtime.generation()*8+static_cast<unsigned>(runtime.model.settingsPage)+(runtime.active()==App::Menu?menuService.revision()*64:0),runtime.power(nowBoard)==Power::Awake||runtime.active()==App::Slides||runtime.active()==App::PassLkr,inputPairEpoch,runtime.active()==App::Home&&!inputPairing);
         if (const char *name = board::key()) {
             char currentPairCode[7]{};uint32_t currentPairEpoch{};const bool currentPairing=board::pairCode(currentPairCode,&currentPairEpoch);
             if(inputPairing||currentPairing) {
@@ -1223,6 +1249,8 @@ extern "C" void app_main() {
                 esp_wifi_scan_stop();wifiPortal.phase("connecting","正在连接 WiFi",pendingWifi.wifiSsid);strcpy(runtime.model.wifiSetupStatus,"正在连接 WiFi…");
                 rc=stationConnect(true);
                 if(rc){wifiPending=false;wifiPortal.phase("failed","无法开始连接，请重新扫描后重试",command.ssid);}
+            } else if (!strcmp(command.name, "set_lock_pw")) {
+                rc=slidesBle.savePassword(command.password)?0:-10;
             } else
 #endif
                 rc = execute(command.name);
@@ -1264,7 +1292,7 @@ extern "C" void app_main() {
         static int64_t nextBleStart=0;
         // 打开 Mac 程序 brings Bluetooth up on any page until the computer has answered.
         const bool computerBle=(needsComputer(runtime.active())||runtime.active()==App::Home||(runtime.active()==App::Settings&&runtime.model.settingsPage==SettingsPage::Bluetooth)||live.macWaiting())&&!runtime.connected();
-        if((computerBle||runtime.active()==App::Slides||runtime.active()==App::Sonar)&&runtime.power(esp_timer_get_time()/1000000)==Power::Awake&&!bt&&live.nativeIdle()&&uiPreparedFor(runtime.active())&&settings.bluetoothEnabled&&esp_timer_get_time()>=nextBleStart){bleStart();nextBleStart=esp_timer_get_time()+5000000;restoreBleAfterAudio=false;}
+        if((computerBle||runtime.active()==App::Slides||runtime.active()==App::PassLkr||runtime.active()==App::Sonar)&&runtime.power(esp_timer_get_time()/1000000)==Power::Awake&&!bt&&live.nativeIdle()&&uiPreparedFor(runtime.active())&&settings.bluetoothEnabled&&esp_timer_get_time()>=nextBleStart){bleStart();nextBleStart=esp_timer_get_time()+5000000;restoreBleAfterAudio=false;}
         wifiPortal.tick(ap,wifiPending);
         if(wifiPending){
             wifi_ap_record_t connected{};
@@ -1289,7 +1317,7 @@ extern "C" void app_main() {
             if(joinActive&&station){joinActive=false;runtime.rememberWifi(joinTarget.ssid,joinTarget.password);memset(&joinTarget,0,sizeof(joinTarget));dirty=true;}
             const bool idle=!station&&!wifiConnecting&&!wifiRetryBudget&&!wifiRetryAt;
             if(joinActive&&idle){joinActive=false;memset(&joinTarget,0,sizeof(joinTarget));}
-            const bool quiet=runtime.model.voiceBusy()||shown==App::Wifi||shown==App::Motion||shown==App::Slides||shown==App::Dictation||shown==App::Walkie;
+            const bool quiet=runtime.model.voiceBusy()||shown==App::Wifi||shown==App::Motion||shown==App::Slides||shown==App::PassLkr||shown==App::Dictation||shown==App::Walkie;
             if(idle&&wifiInitialized&&!board::provisioning()&&!wifiPending&&!autoScanning&&*settings.wifiSsid&&!quiet&&clock>=nextAutoScan
                &&runtime.power(clock/1000000)==Power::Awake){
                 nextAutoScan=clock+60000000;wifi_scan_config_t config{};autoScanDone=false;
@@ -1323,7 +1351,7 @@ extern "C" void app_main() {
         if(wifiInitialized)wifiPowerSave();
 #ifdef PASSPORT_DEVICE
         char nextPairCode[7]{};uint32_t nextPairEpoch{};board::pairCode(nextPairCode,&nextPairEpoch);
-        board::keyMode(voiceChat(runtime.active()),runtime.generation()*8+static_cast<unsigned>(runtime.model.settingsPage)+(runtime.active()==App::Menu?menuService.revision()*64:0),runtime.power(esp_timer_get_time()/1000000)==Power::Awake||runtime.active()==App::Slides,nextPairEpoch,runtime.active()==App::Home&&!*nextPairCode);
+        board::keyMode(voiceChat(runtime.active()),runtime.generation()*8+static_cast<unsigned>(runtime.model.settingsPage)+(runtime.active()==App::Menu?menuService.revision()*64:0),runtime.power(esp_timer_get_time()/1000000)==Power::Awake||runtime.active()==App::Slides||runtime.active()==App::PassLkr,nextPairEpoch,runtime.active()==App::Home&&!*nextPairCode);
         uiResourcesReady(live.nativeIdle());
         // Uploads arrive on the HTTP task; redraw the card and stay awake while flash is written.
         static uint32_t identityShown=identityRevision();

@@ -1,1 +1,762 @@
-{}
+{
+ "主屏幕：时钟、天气、空气质量与日历，底部滚动提示": {
+  "where": "apps.hpp:17",
+  "code": "{\"时钟与天气\",\"主屏幕：时钟、天气、空气质量与日历，底部滚动提示\",\"短按确认进菜单，长按上下翻页，长按确认返回/息屏\",\"联网\"},"
+ },
+ "短按确认进菜单，长按上下翻页，长按确认返回/息屏": {
+  "where": "apps.hpp:17",
+  "code": "{\"时钟与天气\",\"主屏幕：时钟、天气、空气质量与日历，底部滚动提示\",\"短按确认进菜单，长按上下翻页，长按确认返回/息屏\",\"联网\"},"
+ },
+ "联网": {
+  "where": "apps.hpp:17",
+  "code": "{\"时钟与天气\",\"主屏幕：时钟、天气、空气质量与日历，底部滚动提示\",\"短按确认进菜单，长按上下翻页，长按确认返回/息屏\",\"联网\"},"
+ },
+ "和小智大模型实时语音对话": {
+  "where": "apps.hpp:18",
+  "code": "{\"小智语音\",\"和小智大模型实时语音对话\",\"按确认开始说话、说完再按一次结束；也可开语音唤醒\",\"联网\"},"
+ },
+ "按确认开始说话、说完再按一次结束；也可开语音唤醒": {
+  "where": "apps.hpp:18",
+  "code": "{\"小智语音\",\"和小智大模型实时语音对话\",\"按确认开始说话、说完再按一次结束；也可开语音唤醒\",\"联网\"},"
+ },
+ "把说出口的话转成文字，实时贴到电脑光标处": {
+  "where": "apps.hpp:19",
+  "code": "{\"语音输入\",\"把说出口的话转成文字，实时贴到电脑光标处\",\"进页面即听写；上键换行/发送，下键删整行\",\"电脑助手\"},"
+ },
+ "进页面即听写；上键换行/发送，下键删整行": {
+  "where": "apps.hpp:19",
+  "code": "{\"语音输入\",\"把说出口的话转成文字，实时贴到电脑光标处\",\"进页面即听写；上键换行/发送，下键删整行\",\"电脑助手\"},"
+ },
+ "在设备上查看电脑里 Codex/Claude/Gemini 等 AI 工具的额度与新回复": {
+  "where": "apps.hpp:20",
+  "code": "{\"AI 控制器\",\"在设备上查看电脑里 Codex/Claude/Gemini 等 AI 工具的额度与新回复\",\"上下选工具，确认看最近对话、开电脑上的会话；长按下键全部已读\",\"电脑助手\"},"
+ },
+ "上下选工具，确认看最近对话、开电脑上的会话；长按下键全部已读": {
+  "where": "apps.hpp:20",
+  "code": "{\"AI 控制器\",\"在设备上查看电脑里 Codex/Claude/Gemini 等 AI 工具的额度与新回复\",\"上下选工具，确认看最近对话、开电脑上的会话；长按下键全部已读\",\"电脑助手\"},"
+ },
+ "25 分钟专注计时，到点提醒": {
+  "where": "apps.hpp:21",
+  "code": "{\"番茄钟\",\"25 分钟专注计时，到点提醒\",\"确认开始/暂停/重置，上下调时长\",\"\"},"
+ },
+ "确认开始/暂停/重置，上下调时长": {
+  "where": "apps.hpp:21",
+  "code": "{\"番茄钟\",\"25 分钟专注计时，到点提醒\",\"确认开始/暂停/重置，上下调时长\",\"\"},"
+ },
+ "实时查看电脑的 CPU、内存、进程与网速": {
+  "where": "apps.hpp:22",
+  "code": "{\"电脑状态\",\"实时查看电脑的 CPU、内存、进程与网速\",\"进入即显示，可切页看详情\",\"电脑助手\"},"
+ },
+ "进入即显示，可切页看详情": {
+  "where": "apps.hpp:22",
+  "code": "{\"电脑状态\",\"实时查看电脑的 CPU、内存、进程与网速\",\"进入即显示，可切页看详情\",\"电脑助手\"},"
+ },
+ "协议保留位（编号 6），不可路由": {
+  "where": "apps.hpp:23",
+  "code": "{\"\",\"协议保留位（编号 6），不可路由\",\"无\",\"\"},"
+ },
+ "六页功能的主菜单，可自定义显示与排序": {
+  "where": "apps.hpp:24",
+  "code": "{\"功能列表\",\"六页功能的主菜单，可自定义显示与排序\",\"短按确认进菜单，上下选择，长按上下翻页，长按确认返回\",\"\"},"
+ },
+ "短按确认进菜单，上下选择，长按上下翻页，长按确认返回": {
+  "where": "apps.hpp:24",
+  "code": "{\"功能列表\",\"六页功能的主菜单，可自定义显示与排序\",\"短按确认进菜单，上下选择，长按上下翻页，长按确认返回\",\"\"},"
+ },
+ "已退役的一次性验证码功能（编号 8）": {
+  "where": "apps.hpp:25",
+  "code": "{\"\",\"已退役的一次性验证码功能（编号 8）\",\"无\",\"\"},"
+ },
+ "按所在城市播放的网络电台": {
+  "where": "apps.hpp:26",
+  "code": "{\"收音机\",\"按所在城市播放的网络电台\",\"确认播放/暂停，上下换台，长按上键选台（含跨省市）\",\"联网\"},"
+ },
+ "确认播放/暂停，上下换台，长按上键选台（含跨省市）": {
+  "where": "apps.hpp:26",
+  "code": "{\"收音机\",\"按所在城市播放的网络电台\",\"确认播放/暂停，上下换台，长按上键选台（含跨省市）\",\"联网\"},"
+ },
+ "配网、城市、语言、亮度音量、唤醒对讲、菜单、联系开发者等": {
+  "where": "apps.hpp:27",
+  "code": "{\"系统设置\",\"配网、城市、语言、亮度音量、唤醒对讲、菜单、联系开发者等\",\"上下选择，确认进入/切换，长按确认返回\",\"\"},"
+ },
+ "上下选择，确认进入/切换，长按确认返回": {
+  "where": "apps.hpp:27",
+  "code": "{\"系统设置\",\"配网、城市、语言、亮度音量、唤醒对讲、菜单、联系开发者等\",\"上下选择，确认进入/切换，长按确认返回\",\"\"},"
+ },
+ "按词库背诵英语单词": {
+  "where": "apps.hpp:28",
+  "code": "{\"背单词\",\"按词库背诵英语单词\",\"上下选词，确认看释义/发音\",\"联网\"},"
+ },
+ "上下选词，确认看释义/发音": {
+  "where": "apps.hpp:28",
+  "code": "{\"背单词\",\"按词库背诵英语单词\",\"上下选词，确认看释义/发音\",\"联网\"},"
+ },
+ "当蓝牙翻页笔控制电脑幻灯片": {
+  "where": "apps.hpp:29",
+  "code": "{\"PPT 翻页\",\"当蓝牙翻页笔控制电脑幻灯片\",\"确认进入，上下键翻页\",\"\"},"
+ },
+ "确认进入，上下键翻页": {
+  "where": "apps.hpp:29",
+  "code": "{\"PPT 翻页\",\"当蓝牙翻页笔控制电脑幻灯片\",\"确认进入，上下键翻页\",\"\"},"
+ },
+ "屏幕频闪警示灯：红蓝爆闪、七彩、红/黄/白频闪": {
+  "where": "apps.hpp:30",
+  "code": "{\"警示灯\",\"屏幕频闪警示灯：红蓝爆闪、七彩、红/黄/白频闪\",\"上下选灯效，确认开关\",\"\"},"
+ },
+ "上下选灯效，确认开关": {
+  "where": "apps.hpp:30",
+  "code": "{\"警示灯\",\"屏幕频闪警示灯：红蓝爆闪、七彩、红/黄/白频闪\",\"上下选灯效，确认开关\",\"\"},"
+ },
+ "把当前状态显示在屏幕上（开会中、勿扰、改 Bug 中等）": {
+  "where": "apps.hpp:31",
+  "code": "{\"状态牌\",\"把当前状态显示在屏幕上（开会中、勿扰、改 Bug 中等）\",\"上下选状态，确认显示；可设常亮\",\"\"},"
+ },
+ "上下选状态，确认显示；可设常亮": {
+  "where": "apps.hpp:31",
+  "code": "{\"状态牌\",\"把当前状态显示在屏幕上（开会中、勿扰、改 Bug 中等）\",\"上下选状态，确认显示；可设常亮\",\"\"},"
+ },
+ "查日历、农历、节气与节假日": {
+  "where": "apps.hpp:32",
+  "code": "{\"万年历\",\"查日历、农历、节气与节假日\",\"上下翻日期，确认看当天详情\",\"\"},"
+ },
+ "上下翻日期，确认看当天详情": {
+  "where": "apps.hpp:32",
+  "code": "{\"万年历\",\"查日历、农历、节气与节假日\",\"上下翻日期，确认看当天详情\",\"\"},"
+ },
+ "距离某个日子的倒计时天数": {
+  "where": "apps.hpp:33",
+  "code": "{\"倒数日\",\"距离某个日子的倒计时天数\",\"确认添加/编辑，上下切换事项\",\"\"},"
+ },
+ "确认添加/编辑，上下切换事项": {
+  "where": "apps.hpp:33",
+  "code": "{\"倒数日\",\"距离某个日子的倒计时天数\",\"确认添加/编辑，上下切换事项\",\"\"},"
+ },
+ "屏幕当手电：白光、暖光、保夜视的红光": {
+  "where": "apps.hpp:34",
+  "code": "{\"手电筒\",\"屏幕当手电：白光、暖光、保夜视的红光\",\"上下换色/调亮度，确认开关\",\"\"},"
+ },
+ "上下换色/调亮度，确认开关": {
+  "where": "apps.hpp:34",
+  "code": "{\"手电筒\",\"屏幕当手电：白光、暖光、保夜视的红光\",\"上下换色/调亮度，确认开关\",\"\"},"
+ },
+ "把网址或文字显示成二维码供扫码": {
+  "where": "apps.hpp:35",
+  "code": "{\"二维码\",\"把网址或文字显示成二维码供扫码\",\"在电脑助手网页填内容；设备上下切换、确认放大\",\"\"},"
+ },
+ "在电脑助手网页填内容；设备上下切换、确认放大": {
+  "where": "apps.hpp:35",
+  "code": "{\"二维码\",\"把网址或文字显示成二维码供扫码\",\"在电脑助手网页填内容；设备上下切换、确认放大\",\"\"},"
+ },
+ "浏览财经资讯": {
+  "where": "apps.hpp:36",
+  "code": "{\"财经新闻\",\"浏览财经资讯\",\"上下翻条目，确认看正文\",\"联网\"},"
+ },
+ "上下翻条目，确认看正文": {
+  "where": "apps.hpp:36",
+  "code": "{\"财经新闻\",\"浏览财经资讯\",\"上下翻条目，确认看正文\",\"联网\"},"
+ },
+ "扫描附近蓝牙设备并显示信号强度": {
+  "where": "apps.hpp:37",
+  "code": "{\"蓝牙声纳\",\"扫描附近蓝牙设备并显示信号强度\",\"进入即扫描，上下看设备\",\"\"},"
+ },
+ "进入即扫描，上下看设备": {
+  "where": "apps.hpp:37",
+  "code": "{\"蓝牙声纳\",\"扫描附近蓝牙设备并显示信号强度\",\"进入即扫描，上下看设备\",\"\"},"
+ },
+ "人民币与 47 种货币的换算": {
+  "where": "apps.hpp:38",
+  "code": "{\"汇率\",\"人民币与 47 种货币的换算\",\"上下选币种，长按下键语音添加/查询\",\"联网\"},"
+ },
+ "上下选币种，长按下键语音添加/查询": {
+  "where": "apps.hpp:38",
+  "code": "{\"汇率\",\"人民币与 47 种货币的换算\",\"上下选币种，长按下键语音添加/查询\",\"联网\"},"
+ },
+ "计时/计圈": {
+  "where": "apps.hpp:39",
+  "code": "{\"秒表\",\"计时/计圈\",\"确认开始/暂停，上键计圈，长按下键清零\",\"\"},"
+ },
+ "确认开始/暂停，上键计圈，长按下键清零": {
+  "where": "apps.hpp:39",
+  "code": "{\"秒表\",\"计时/计圈\",\"确认开始/暂停，上键计圈，长按下键清零\",\"\"},"
+ },
+ "今天历史上的事件": {
+  "where": "apps.hpp:40",
+  "code": "{\"历史今日\",\"今天历史上的事件\",\"上下翻条目，确认看详情\",\"联网\"},"
+ },
+ "上下翻条目，确认看详情": {
+  "where": "apps.hpp:40",
+  "code": "{\"历史今日\",\"今天历史上的事件\",\"上下翻条目，确认看详情\",\"联网\"},"
+ },
+ "每天一句英文名言与翻译": {
+  "where": "apps.hpp:41",
+  "code": "{\"每日一句\",\"每天一句英文名言与翻译\",\"确认刷新/朗读\",\"联网\"},"
+ },
+ "确认刷新/朗读": {
+  "where": "apps.hpp:41",
+  "code": "{\"每日一句\",\"每天一句英文名言与翻译\",\"确认刷新/朗读\",\"联网\"},"
+ },
+ "近期地震的震级、地点与时间": {
+  "where": "apps.hpp:42",
+  "code": "{\"地震速报\",\"近期地震的震级、地点与时间\",\"上下翻记录，确认看详情\",\"联网\"},"
+ },
+ "上下翻记录，确认看详情": {
+  "where": "apps.hpp:42",
+  "code": "{\"地震速报\",\"近期地震的震级、地点与时间\",\"上下翻记录，确认看详情\",\"联网\"},"
+ },
+ "答题闯关": {
+  "where": "apps.hpp:43",
+  "code": "{\"知识问答\",\"答题闯关\",\"上下选答案，确认提交\",\"联网\"},"
+ },
+ "上下选答案，确认提交": {
+  "where": "apps.hpp:43",
+  "code": "{\"知识问答\",\"答题闯关\",\"上下选答案，确认提交\",\"联网\"},"
+ },
+ "HN 头条列表": {
+  "where": "apps.hpp:44",
+  "code": "{\"Hacker News\",\"HN 头条列表\",\"上下翻条目，确认看正文/评论\",\"联网\"},"
+ },
+ "上下翻条目，确认看正文/评论": {
+  "where": "apps.hpp:44",
+  "code": "{\"Hacker News\",\"HN 头条列表\",\"上下翻条目，确认看正文/评论\",\"联网\"},"
+ },
+ "WiFi 探测": {
+  "where": "apps.hpp:45",
+  "code": "{\"WiFi 探测\",\"扫描周边 WiFi 的名称、信道与信号\",\"进入即扫描，上下看结果\",\"\"},"
+ },
+ "扫描周边 WiFi 的名称、信道与信号": {
+  "where": "apps.hpp:45",
+  "code": "{\"WiFi 探测\",\"扫描周边 WiFi 的名称、信道与信号\",\"进入即扫描，上下看结果\",\"\"},"
+ },
+ "进入即扫描，上下看结果": {
+  "where": "apps.hpp:45",
+  "code": "{\"WiFi 探测\",\"扫描周边 WiFi 的名称、信道与信号\",\"进入即扫描，上下看结果\",\"\"},"
+ },
+ "测环境分贝并做声音可视化": {
+  "where": "apps.hpp:46",
+  "code": "{\"声音\",\"测环境分贝并做声音可视化\",\"进入即显示，确认开始/停止测量\",\"\"},"
+ },
+ "进入即显示，确认开始/停止测量": {
+  "where": "apps.hpp:46",
+  "code": "{\"声音\",\"测环境分贝并做声音可视化\",\"进入即显示，确认开始/停止测量\",\"\"},"
+ },
+ "用摄像头检测画面变化并提醒，画面在电脑助手看": {
+  "where": "apps.hpp:47",
+  "code": "{\"移动监控\",\"用摄像头检测画面变化并提醒，画面在电脑助手看\",\"确认开启/停止监控\",\"电脑助手\"},"
+ },
+ "确认开启/停止监控": {
+  "where": "apps.hpp:47",
+  "code": "{\"移动监控\",\"用摄像头检测画面变化并提醒，画面在电脑助手看\",\"确认开启/停止监控\",\"电脑助手\"},"
+ },
+ "播放网络播客节目": {
+  "where": "apps.hpp:48",
+  "code": "{\"播客\",\"播放网络播客节目\",\"上下选节目，确认播放，长按上键选期\",\"联网\"},"
+ },
+ "上下选节目，确认播放，长按上键选期": {
+  "where": "apps.hpp:48",
+  "code": "{\"播客\",\"播放网络播客节目\",\"上下选节目，确认播放，长按上键选期\",\"联网\"},"
+ },
+ "所在城市的天气、空气质量与预警": {
+  "where": "apps.hpp:49",
+  "code": "{\"天气预报\",\"所在城市的天气、空气质量与预警\",\"上下看逐时/逐日，确认看详情；城市按 IP 自动定位\",\"联网\"},"
+ },
+ "上下看逐时/逐日，确认看详情；城市按 IP 自动定位": {
+  "where": "apps.hpp:49",
+  "code": "{\"天气预报\",\"所在城市的天气、空气质量与预警\",\"上下看逐时/逐日，确认看详情；城市按 IP 自动定位\",\"联网\"},"
+ },
+ "雨声、海浪、粉红/棕/白噪音，带睡眠定时": {
+  "where": "apps.hpp:50",
+  "code": "{\"白噪音\",\"雨声、海浪、粉红/棕/白噪音，带睡眠定时\",\"上下选声音，确认播放，长按下键设定时\",\"\"},"
+ },
+ "上下选声音，确认播放，长按下键设定时": {
+  "where": "apps.hpp:50",
+  "code": "{\"白噪音\",\"雨声、海浪、粉红/棕/白噪音，带睡眠定时\",\"上下选声音，确认播放，长按下键设定时\",\"\"},"
+ },
+ "多组闹钟与倒计时": {
+  "where": "apps.hpp:51",
+  "code": "{\"闹钟\",\"多组闹钟与倒计时\",\"确认添加/编辑，上下选闹钟；到点全屏响铃\",\"\"},"
+ },
+ "确认添加/编辑，上下选闹钟；到点全屏响铃": {
+  "where": "apps.hpp:51",
+  "code": "{\"闹钟\",\"多组闹钟与倒计时\",\"确认添加/编辑，上下选闹钟；到点全屏响铃\",\"\"},"
+ },
+ "自选股票行情与涨跌": {
+  "where": "apps.hpp:52",
+  "code": "{\"自选股\",\"自选股票行情与涨跌\",\"上下选股，确认看分时/详情\",\"联网\"},"
+ },
+ "上下选股，确认看分时/详情": {
+  "where": "apps.hpp:52",
+  "code": "{\"自选股\",\"自选股票行情与涨跌\",\"上下选股，确认看分时/详情\",\"联网\"},"
+ },
+ "台风实时路径与预报": {
+  "where": "apps.hpp:53",
+  "code": "{\"台风路径\",\"台风实时路径与预报\",\"上下切台风，确认看详情\",\"联网\"},"
+ },
+ "上下切台风，确认看详情": {
+  "where": "apps.hpp:53",
+  "code": "{\"台风路径\",\"台风实时路径与预报\",\"上下切台风，确认看详情\",\"联网\"},"
+ },
+ "百度热搜榜 20 条": {
+  "where": "apps.hpp:54",
+  "code": "{\"百度热榜\",\"百度热搜榜 20 条\",\"上下翻条目，确认看详情\",\"联网\"},"
+ },
+ "说话录音并转写成文字笔记，连电脑自动同步": {
+  "where": "apps.hpp:55",
+  "code": "{\"语音笔记\",\"说话录音并转写成文字笔记，连电脑自动同步\",\"确认开始/结束记录，长按下键看历史\",\"联网\"},"
+ },
+ "确认开始/结束记录，长按下键看历史": {
+  "where": "apps.hpp:55",
+  "code": "{\"语音笔记\",\"说话录音并转写成文字笔记，连电脑自动同步\",\"确认开始/结束记录，长按下键看历史\",\"联网\"},"
+ },
+ "自定义选项后随机抽取结果": {
+  "where": "apps.hpp:56",
+  "code": "{\"随机转盘\",\"自定义选项后随机抽取结果\",\"确认转动/停止，长按上键改模式与选项\",\"\"},"
+ },
+ "确认转动/停止，长按上键改模式与选项": {
+  "where": "apps.hpp:56",
+  "code": "{\"随机转盘\",\"自定义选项后随机抽取结果\",\"确认转动/停止，长按上键改模式与选项\",\"\"},"
+ },
+ "中英互译，按住说话即译": {
+  "where": "apps.hpp:57",
+  "code": "{\"中英翻译\",\"中英互译，按住说话即译\",\"确认开始/结束说话\",\"联网\"},"
+ },
+ "确认开始/结束说话": {
+  "where": "apps.hpp:57",
+  "code": "{\"中英翻译\",\"中英互译，按住说话即译\",\"确认开始/结束说话\",\"联网\"},"
+ },
+ "人离开时自动锁电脑，回来自动解锁": {
+  "where": "apps.hpp:58",
+  "code": "{\"离座锁屏\",\"人离开时自动锁电脑，回来自动解锁\",\"确认立即锁屏；开关在设置里\",\"电脑助手\"},"
+ },
+ "确认立即锁屏；开关在设置里": {
+  "where": "apps.hpp:58",
+  "code": "{\"离座锁屏\",\"人离开时自动锁电脑，回来自动解锁\",\"确认立即锁屏；开关在设置里\",\"电脑助手\"},"
+ },
+ "待办清单与到点提醒": {
+  "where": "apps.hpp:59",
+  "code": "{\"待办提醒\",\"待办清单与到点提醒\",\"确认添加/完成，上下切换；语音可增删\",\"\"},"
+ },
+ "确认添加/完成，上下切换；语音可增删": {
+  "where": "apps.hpp:59",
+  "code": "{\"待办提醒\",\"待办清单与到点提醒\",\"确认添加/完成，上下切换；语音可增删\",\"\"},"
+ },
+ "说一句话记一笔账，按日汇总": {
+  "where": "apps.hpp:60",
+  "code": "{\"语音记账\",\"说一句话记一笔账，按日汇总\",\"确认看当天账目；语音报金额即记账\",\"\"},"
+ },
+ "确认看当天账目；语音报金额即记账": {
+  "where": "apps.hpp:60",
+  "code": "{\"语音记账\",\"说一句话记一笔账，按日汇总\",\"确认看当天账目；语音报金额即记账\",\"\"},"
+ },
+ "说算式直接算，也支持按键输入": {
+  "where": "apps.hpp:61",
+  "code": "{\"语音计算器\",\"说算式直接算，也支持按键输入\",\"确认输入，上下选运算符\",\"\"},"
+ },
+ "确认输入，上下选运算符": {
+  "where": "apps.hpp:61",
+  "code": "{\"语音计算器\",\"说算式直接算，也支持按键输入\",\"确认输入，上下选运算符\",\"\"},"
+ },
+ "双击确认或喊「你好小智」唤起，用一句话操作所有功能": {
+  "where": "apps.hpp:62",
+  "code": "{\"语音指令\",\"双击确认或喊「你好小智」唤起，用一句话操作所有功能\",\"任意页双击确认键或说唤醒词，说出要打开的功能/要做的事\",\"联网\"},"
+ },
+ "任意页双击确认键或说唤醒词，说出要打开的功能/要做的事": {
+  "where": "apps.hpp:62",
+  "code": "{\"语音指令\",\"双击确认或喊「你好小智」唤起，用一句话操作所有功能\",\"任意页双击确认键或说唤醒词，说出要打开的功能/要做的事\",\"联网\"},"
+ },
+ "同一 WiFi 下的多台设备按频道互相对讲": {
+  "where": "apps.hpp:63",
+  "code": "{\"对讲机\",\"同一 WiFi 下的多台设备按频道互相对讲\",\"确认说话/结束，上下调音量，长按上下换频道\",\"WiFi\"},"
+ },
+ "确认说话/结束，上下调音量，长按上下换频道": {
+  "where": "apps.hpp:63",
+  "code": "{\"对讲机\",\"同一 WiFi 下的多台设备按频道互相对讲\",\"确认说话/结束，上下调音量，长按上下换频道\",\"WiFi\"},"
+ },
+ "中国/美国/大宗商品三页宏观指标的走势": {
+  "where": "apps.hpp:64",
+  "code": "{\"宏观雷达\",\"中国/美国/大宗商品三页宏观指标的走势\",\"上下选指标，确认看走势，长按上下翻页\",\"联网\"},"
+ },
+ "上下选指标，确认看走势，长按上下翻页": {
+  "where": "apps.hpp:64",
+  "code": "{\"宏观雷达\",\"中国/美国/大宗商品三页宏观指标的走势\",\"上下选指标，确认看走势，长按上下翻页\",\"联网\"},"
+ },
+ "比赛计分：乒乓/羽毛/排球自动判局，也支持多人": {
+  "where": "apps.hpp:65",
+  "code": "{\"记分牌\",\"比赛计分：乒乓/羽毛/排球自动判局，也支持多人\",\"上下给双方加分，确认撤销，长按下键清零\",\"\"},"
+ },
+ "上下给双方加分，确认撤销，长按下键清零": {
+  "where": "apps.hpp:65",
+  "code": "{\"记分牌\",\"比赛计分：乒乓/羽毛/排球自动判局，也支持多人\",\"上下给双方加分，确认撤销，长按下键清零\",\"\"},"
+ },
+ "电脑上飞书来消息时在设备底部弹出提醒": {
+  "where": "apps.hpp:66",
+  "code": "{\"飞书提醒\",\"电脑上飞书来消息时在设备底部弹出提醒\",\"确认看详情，再按确认朗读\",\"电脑助手\"},"
+ },
+ "确认看详情，再按确认朗读": {
+  "where": "apps.hpp:66",
+  "code": "{\"飞书提醒\",\"电脑上飞书来消息时在设备底部弹出提醒\",\"确认看详情，再按确认朗读\",\"电脑助手\"},"
+ },
+ "从电脑助手上传 txt 后在设备上翻页阅读": {
+  "where": "apps.hpp:67",
+  "code": "{\"电子书\",\"从电脑助手上传 txt 后在设备上翻页阅读\",\"上下翻页，长按上下调字号\",\"电脑助手\"},"
+ },
+ "上下翻页，长按上下调字号": {
+  "where": "apps.hpp:67",
+  "code": "{\"电子书\",\"从电脑助手上传 txt 后在设备上翻页阅读\",\"上下翻页，长按上下调字号\",\"电脑助手\"},"
+ },
+ "记喝水、体重、血糖、体温、血压等，连电脑同步表格": {
+  "where": "apps.hpp:68",
+  "code": "{\"健康记录\",\"记喝水、体重、血糖、体温、血压等，连电脑同步表格\",\"确认录入，长按上键看历史与趋势\",\"\"},"
+ },
+ "确认录入，长按上键看历史与趋势": {
+  "where": "apps.hpp:68",
+  "code": "{\"健康记录\",\"记喝水、体重、血糖、体温、血压等，连电脑同步表格\",\"确认录入，长按上键看历史与趋势\",\"\"},"
+ },
+ "查车次的经停站、检票口、候车室与正晚点": {
+  "where": "apps.hpp:69",
+  "code": "{\"高铁查询\",\"查车次的经停站、检票口、候车室与正晚点\",\"确认说车次，上下看经停，选上/下车站存行程\",\"联网\"},"
+ },
+ "确认说车次，上下看经停，选上/下车站存行程": {
+  "where": "apps.hpp:69",
+  "code": "{\"高铁查询\",\"查车次的经停站、检票口、候车室与正晚点\",\"确认说车次，上下看经停，选上/下车站存行程\",\"联网\"},"
+ },
+ "自建后端的实时语音对话，支持设备审批": {
+  "where": "apps.hpp:70",
+  "code": "{\"黑鸽语音\",\"自建后端的实时语音对话，支持设备审批\",\"确认开始/结束说话；部署见 deploy/xiaozhi/README.md\",\"联网\"},"
+ },
+ "确认开始/结束说话；部署见 deploy/xiaozhi/README.md": {
+  "where": "apps.hpp:70",
+  "code": "{\"黑鸽语音\",\"自建后端的实时语音对话，支持设备审批\",\"确认开始/结束说话；部署见 deploy/xiaozhi/README.md\",\"联网\"},"
+ },
+ "看附近飞机的实时位置与航班信息": {
+  "where": "apps.hpp:71",
+  "code": "{\"飞行雷达\",\"看附近飞机的实时位置与航班信息\",\"进入即显示，上下切航班\",\"联网\"},"
+ },
+ "进入即显示，上下切航班": {
+  "where": "apps.hpp:71",
+  "code": "{\"飞行雷达\",\"看附近飞机的实时位置与航班信息\",\"进入即显示，上下切航班\",\"联网\"},"
+ },
+ "搜附近景点、语音找景区、打卡生成全屏纪念卡": {
+  "where": "apps.hpp:72",
+  "code": "{\"景点\",\"搜附近景点、语音找景区、打卡生成全屏纪念卡\",\"长按上键搜附近，确认打卡/开卡，长按下键切「我的卡牌」\",\"联网\"},"
+ },
+ "长按上键搜附近，确认打卡/开卡，长按下键切「我的卡牌」": {
+  "where": "apps.hpp:72",
+  "code": "{\"景点\",\"搜附近景点、语音找景区、打卡生成全屏纪念卡\",\"长按上键搜附近，确认打卡/开卡，长按下键切「我的卡牌」\",\"联网\"},"
+ },
+ "上班摸鱼": {
+  "where": "apps.hpp:73",
+  "code": "{\"上班摸鱼\",\"按地理位置钓附近钓友的鱼，探索真实海域鱼类百科\",\"长按上键搜附近鱼塘，确认抛竿，长按下键看海域图鉴\",\"联网\"},"
+ },
+ "按地理位置钓附近钓友的鱼，探索真实海域鱼类百科": {
+  "where": "apps.hpp:73",
+  "code": "{\"上班摸鱼\",\"按地理位置钓附近钓友的鱼，探索真实海域鱼类百科\",\"长按上键搜附近鱼塘，确认抛竿，长按下键看海域图鉴\",\"联网\"},"
+ },
+ "长按上键搜附近鱼塘，确认抛竿，长按下键看海域图鉴": {
+  "where": "apps.hpp:73",
+  "code": "{\"上班摸鱼\",\"按地理位置钓附近钓友的鱼，探索真实海域鱼类百科\",\"长按上键搜附近鱼塘，确认抛竿，长按下键看海域图鉴\",\"联网\"},"
+ },
+ "kAppInfo 必须与 App 枚举一一对应": {
+  "where": "apps.hpp:76",
+  "code": "static_assert(std::size(kAppInfo)==static_cast<unsigned>(App::Count),\"kAppInfo 必须与 App 枚举一一对应\");"
+ },
+ "上下：选择航迹  |  确认：扫描": {
+  "where": "key_hints.hpp:50",
+  "code": "if(app==App::FlightRadar&&!error)return \"上下：选择航迹  |  确认：扫描\";"
+ },
+ "上下：选择  |  确认：打卡/打开卡片  |  长按上/下：切页": {
+  "where": "key_hints.hpp:51",
+  "code": "if(app==App::Attractions&&!error)return \"上下：选择  |  确认：打卡/打开卡片  |  长按上/下：切页\";"
+ },
+ "上下：选择  |  确认：抛竿/看鱼  |  长按上/下：切页  |  返回：退回": {
+  "where": "key_hints.hpp:52",
+  "code": "if(app==App::Fishing&&!error)return \"上下：选择  |  确认：抛竿/看鱼  |  长按上/下：切页  |  返回：退回\";"
+ },
+ "确认键开始扫描": {
+  "where": "ui.cpp:1220",
+  "code": "setLabel(flightDetail,m.livePhase==LivePhase::Error?\"确认键重试\":\"确认键开始扫描\");setLabel(flightSide,\"\");"
+ },
+ "%s · 实时 %u 架 · %u / %u": {
+  "where": "ui.cpp:1225",
+  "code": "if(m.livePhase==LivePhase::Ready)snprintf(text,sizeof(text),\"%s · 实时 %u 架 · %u / %u\",*v.center?v.center:\"附近\",v.count,idx+1,v.count);"
+ },
+ "附近": {
+  "where": "ui.cpp:1225",
+  "code": "if(m.livePhase==LivePhase::Ready)snprintf(text,sizeof(text),\"%s · 实时 %u 架 · %u / %u\",*v.center?v.center:\"附近\",v.count,idx+1,v.count);"
+ },
+ "呼号 %s\n应答 %s\n距离 %u km / %03u°\n高度 %s\n地速 %u km/h\n状况 %s%s": {
+  "where": "ui.cpp:1230",
+  "code": "snprintf(line,sizeof(line),\"呼号 %s\\n应答 %s\\n距离 %u km / %03u°\\n高度 %s\\n地速 %u km/h\\n状况 %s%s\","
+ },
+ " · 地面": {
+  "where": "ui.cpp:1231",
+  "code": "f.callsign,*f.squawk?f.squawk:\"----\",f.dist_km,f.bearing,alt,f.speed_kmh,flight::statusText(f.status),f.ground?\" · 地面\":\"\");"
+ },
+ "连接失败": {
+  "where": "ui.cpp:1268",
+  "code": "setLabel(atrMeta,\"连接失败\");setLabel(atrHead,m.liveState);"
+ },
+ "请稍候…": {
+  "where": "ui.cpp:1279",
+  "code": "setLabel(atrDetail,\"请稍候…\");"
+ },
+ "%u 张纪念卡": {
+  "where": "ui.cpp:1281",
+  "code": "snprintf(text,sizeof(text),\"%u 张纪念卡\",v.card_count);setLabel(atrHead,text);"
+ },
+ "%s · %s\nNo.%06lu · 已打卡 %u 人\n%s%s": {
+  "where": "ui.cpp:1285",
+  "code": "snprintf(text,sizeof(text),\"%s · %s\\nNo.%06lu · 已打卡 %u 人\\n%s%s\",*c.name?c.name:\"未命名\",*c.city?c.city:\"\","
+ },
+ "未命名": {
+  "where": "ui.cpp:1285",
+  "code": "snprintf(text,sizeof(text),\"%s · %s\\nNo.%06lu · 已打卡 %u 人\\n%s%s\",*c.name?c.name:\"未命名\",*c.city?c.city:\"\","
+ },
+ "已打卡 · ": {
+  "where": "ui.cpp:1286",
+  "code": "static_cast<unsigned long>(c.card_no),c.checkins,c.checked_in?\"已打卡 · \":\"\",*c.address?c.address:\"\");"
+ },
+ "长按上键去找附近景点": {
+  "where": "ui.cpp:1287",
+  "code": "}else strcpy(text,\"长按上键去找附近景点\");"
+ },
+ "已": {
+  "where": "ui.cpp:1292",
+  "code": "snprintf(text,sizeof(text),\"%s%s No.%06lu %s\",row==v.card_index?\"> \":\"  \",*c.name?c.name:\"未命名\",static_cast<unsigned long>(c.card_no),c.checked_in?\"已\":\"\");"
+ },
+ "%u 个景点": {
+  "where": "ui.cpp:1297",
+  "code": "snprintf(text,sizeof(text),\"%u 个景点\",v.poi_count);setLabel(atrHead,text);"
+ },
+ "%s · %s\n距离 %u m\n%s": {
+  "where": "ui.cpp:1300",
+  "code": "snprintf(text,sizeof(text),\"%s · %s\\n距离 %u m\\n%s\",*p.name?p.name:\"未命名\",*p.city?p.city:\"\",p.dist_m,*p.address?p.address:\"\");"
+ },
+ "长按上键搜索附近景点": {
+  "where": "ui.cpp:1301",
+  "code": "}else strcpy(text,\"长按上键搜索附近景点\");"
+ },
+ " ⚠塘 %u": {
+  "where": "ui.cpp:1334",
+  "code": "if(v.alerts_unread){char tail[32]{};snprintf(tail,sizeof(tail),\" ⚠塘 %u\",v.alerts_unread);"
+ },
+ "体力 %u/%u · 幸运券 %u · 再 %u 杆幸运": {
+  "where": "ui.cpp:1337",
+  "code": "snprintf(text,sizeof(text),\"体力 %u/%u · 幸运券 %u · 再 %u 杆幸运\",v.energy,v.energy_max,v.tickets,v.casts_to_lucky);"
+ },
+ "体力 0/%u · 券 %u（确认键用券抛）": {
+  "where": "ui.cpp:1352",
+  "code": "if(v.energy==0&&v.tickets>0)snprintf(text,sizeof(text),\"体力 0/%u · 券 %u（确认键用券抛）\",v.energy_max,v.tickets);"
+ },
+ "体力 0/%u · 等恢复或用券": {
+  "where": "ui.cpp:1353",
+  "code": "else if(v.energy==0)snprintf(text,sizeof(text),\"体力 0/%u · 等恢复或用券\",v.energy_max);"
+ },
+ "体力 %u/%u · 券 %u · 再 %u 杆幸运": {
+  "where": "ui.cpp:1354",
+  "code": "else snprintf(text,sizeof(text),\"体力 %u/%u · 券 %u · 再 %u 杆幸运\",v.energy,v.energy_max,v.tickets,v.casts_to_lucky);"
+ },
+ "来源未知": {
+  "where": "ui.cpp:1358",
+  "code": "snprintf(text,sizeof(text),\"%s · %s\\n%s\",*f.species?f.species:\"未命名\",*f.rarity?f.rarity:\"common\",*f.place?f.place:\"来源未知\");"
+ },
+ "鱼塘还空着：确认键抛竿 · 长按上键找附近鱼塘": {
+  "where": "ui.cpp:1359",
+  "code": "}else strcpy(text,\"鱼塘还空着：确认键抛竿 · 长按上键找附近鱼塘\");"
+ },
+ "\n抛竿：%s · %s": {
+  "where": "ui.cpp:1360",
+  "code": "if(v.has_cast&&*v.last_cast.result)snprintf(text+strlen(text),sizeof(text)-strlen(text),\"\\n抛竿：%s · %s\",v.last_cast.result,*v.last_cast.species?v.last_cast.species:\"空竿\");"
+ },
+ "空竿": {
+  "where": "ui.cpp:1360",
+  "code": "if(v.has_cast&&*v.last_cast.result)snprintf(text+strlen(text),sizeof(text)-strlen(text),\"\\n抛竿：%s · %s\",v.last_cast.result,*v.last_cast.species?v.last_cast.species:\"空竿\");"
+ },
+ "\n⚠ %s 于 %s 来抛竿%s": {
+  "where": "ui.cpp:1361",
+  "code": "if(v.alerts_unread){char at[96]{};snprintf(at,sizeof(at),\"\\n⚠ %s 于 %s 来抛竿%s\",*v.last_actor?v.last_actor:\"有人\",*v.last_alert_hm?v.last_alert_hm:\"最近\",v.last_alert_blocked?\"（已被防护挡下）\":\"\");"
+ },
+ "有人": {
+  "where": "ui.cpp:1361",
+  "code": "if(v.alerts_unread){char at[96]{};snprintf(at,sizeof(at),\"\\n⚠ %s 于 %s 来抛竿%s\",*v.last_actor?v.last_actor:\"有人\",*v.last_alert_hm?v.last_alert_hm:\"最近\",v.last_alert_blocked?\"（已被防护挡下）\":\"\");"
+ },
+ "最近": {
+  "where": "ui.cpp:1361",
+  "code": "if(v.alerts_unread){char at[96]{};snprintf(at,sizeof(at),\"\\n⚠ %s 于 %s 来抛竿%s\",*v.last_actor?v.last_actor:\"有人\",*v.last_alert_hm?v.last_alert_hm:\"最近\",v.last_alert_blocked?\"（已被防护挡下）\":\"\");"
+ },
+ "（已被防护挡下）": {
+  "where": "ui.cpp:1361",
+  "code": "if(v.alerts_unread){char at[96]{};snprintf(at,sizeof(at),\"\\n⚠ %s 于 %s 来抛竿%s\",*v.last_actor?v.last_actor:\"有人\",*v.last_alert_hm?v.last_alert_hm:\"最近\",v.last_alert_blocked?\"（已被防护挡下）\":\"\");"
+ },
+ "%u 个附近鱼塘": {
+  "where": "ui.cpp:1369",
+  "code": "snprintf(text,sizeof(text),\"%u 个附近鱼塘\",v.pond_count);setLabel(fishHead,text);"
+ },
+ "%s · %s\n距离 %lu m · 鱼 %u 条\n确认键抛竿，默认抢走": {
+  "where": "ui.cpp:1372",
+  "code": "snprintf(text,sizeof(text),\"%s · %s\\n距离 %lu m · 鱼 %u 条\\n确认键抛竿，默认抢走\",*p.nickname?p.nickname:\"鱼塘\",*p.mac?p.mac:\"--\",static_cast<unsigned long>(p.dist_m),p.fish_count);"
+ },
+ "鱼塘": {
+  "where": "ui.cpp:1372",
+  "code": "snprintf(text,sizeof(text),\"%s · %s\\n距离 %lu m · 鱼 %u 条\\n确认键抛竿，默认抢走\",*p.nickname?p.nickname:\"鱼塘\",*p.mac?p.mac:\"--\",static_cast<unsigned long>(p.dist_m),p.fish_count);"
+ },
+ "附近没有鱼塘：确认键也可远抛到海域": {
+  "where": "ui.cpp:1373",
+  "code": "}else strcpy(text,\"附近没有鱼塘：确认键也可远抛到海域\");"
+ },
+ "附近海域": {
+  "where": "ui.cpp:1381",
+  "code": "snprintf(text,sizeof(text),\"%s · %lu km%s\",*v.area_name?v.area_name:\"附近海域\",static_cast<unsigned long>(v.area_km),*v.sea_name?\" · \":\"\");"
+ },
+ "水层": {
+  "where": "ui.cpp:1386",
+  "code": "snprintf(text,sizeof(text),\"%s\\n\",*b.name?b.name:\"水层\");"
+ },
+ "长按下键刷新海域图鉴": {
+  "where": "ui.cpp:1388",
+  "code": "}else strcpy(text,\"长按下键刷新海域图鉴\");"
+ },
+ "未查到": {
+  "where": "ui.cpp:1397",
+  "code": "snprintf(text,sizeof(text),\"%s · %s · %s\\n%s %u-%um\\n%s\",*s.scientific_name?s.scientific_name:\"未查到\",*s.family_name?s.family_name:\"\",*s.depth_band?s.depth_band:\"\",*s.class_name?s.class_name:\"\",s.depth_"
+ },
+ "确认鱼塘里的鱼查看科普": {
+  "where": "ui.cpp:1397",
+  "code": "snprintf(text,sizeof(text),\"%s · %s · %s\\n%s %u-%um\\n%s\",*s.scientific_name?s.scientific_name:\"未查到\",*s.family_name?s.family_name:\"\",*s.depth_band?s.depth_band:\"\",*s.class_name?s.class_name:\"\",s.depth_"
+ },
+ "【鱼跑了】": {
+  "where": "ui.cpp:1405",
+  "code": "snprintf(text,sizeof(text),\"%s%s\",v.hook_notice_kind==2?\"【鱼跑了】\":\"【已收竿】\",v.hook_notice);"
+ },
+ "【已收竿】": {
+  "where": "ui.cpp:1405",
+  "code": "snprintf(text,sizeof(text),\"%s%s\",v.hook_notice_kind==2?\"【鱼跑了】\":\"【已收竿】\",v.hook_notice);"
+ },
+ "静待咬钩 --:-- · 体力 %u/%u": {
+  "where": "ui.cpp:1414",
+  "code": "snprintf(text,sizeof(text),\"静待咬钩 --:-- · 体力 %u/%u\",v.energy,v.energy_max);"
+ },
+ "[.......]\n鱼竿已抛出，浮漂下沉…\n正在同步服务器等待时间…": {
+  "where": "ui.cpp:1416",
+  "code": "snprintf(text,sizeof(text),\"[.......]\\n鱼竿已抛出，浮漂下沉…\\n正在同步服务器等待时间…\");"
+ },
+ "静待咬钩 %02u:%02u · 体力 %u/%u": {
+  "where": "ui.cpp:1425",
+  "code": "snprintf(text,sizeof(text),\"静待咬钩 %02u:%02u · 体力 %u/%u\","
+ },
+ "%s\n鱼竿已抛出，浮漂下沉…\n%s · 已有竿在水中(确认不重抛)": {
+  "where": "ui.cpp:1430",
+  "code": "snprintf(text,sizeof(text),\"%s\\n鱼竿已抛出，浮漂下沉…\\n%s · 已有竿在水中(确认不重抛)\",bar,"
+ },
+ "等鱼咬钩": {
+  "where": "ui.cpp:1431",
+  "code": "*v.last_cast.place?v.last_cast.place:\"等鱼咬钩\");"
+ },
+ "鱼塘还空着": {
+  "where": "ui.cpp:1668",
+  "code": "p.text(\"鱼塘还空着\",8,H/2-16,W-8,0x8fb0bf,LV_TEXT_ALIGN_CENTER);"
+ },
+ "去附近鱼塘抛竿，钓到的鱼会游进来": {
+  "where": "ui.cpp:1669",
+  "code": "p.text(\"去附近鱼塘抛竿，钓到的鱼会游进来\",8,H/2,W-8,0x5f8497,LV_TEXT_ALIGN_CENTER);"
+ },
+ "钓鱼": {
+  "where": "suite.cpp:80",
+  "code": "{\"fishing\", \"上班摸鱼\", 0, false, false, \"钓鱼\"},"
+ },
+ "黑鸽": {
+  "where": "voice_add.hpp:275",
+  "code": "{App::BlackDove,\"黑鸽语音\"},{App::BlackDove,\"黑鸽\"},"
+ },
+ "锁mac": {
+  "where": "voice_add.hpp:279",
+  "code": "{App::PassLkr,\"一键锁屏\"},{App::PassLkr,\"锁mac\"},{App::PassLkr,\"锁电脑\"},{App::PassLkr,\"蓝牙锁屏\"},"
+ },
+ "锁电脑": {
+  "where": "voice_add.hpp:279",
+  "code": "{App::PassLkr,\"一键锁屏\"},{App::PassLkr,\"锁mac\"},{App::PassLkr,\"锁电脑\"},{App::PassLkr,\"蓝牙锁屏\"},"
+ },
+ "蓝牙锁屏": {
+  "where": "voice_add.hpp:279",
+  "code": "{App::PassLkr,\"一键锁屏\"},{App::PassLkr,\"锁mac\"},{App::PassLkr,\"锁电脑\"},{App::PassLkr,\"蓝牙锁屏\"},"
+ },
+ "航班雷达": {
+  "where": "voice_add.hpp:284",
+  "code": "{App::Quake,\"地震速报\"},{App::Quake,\"地震\"},{App::FlightRadar,\"飞行雷达\"},{App::FlightRadar,\"航班雷达\"},{App::FlightRadar,\"雷达\"},"
+ },
+ "雷达": {
+  "where": "voice_add.hpp:284",
+  "code": "{App::Quake,\"地震速报\"},{App::Quake,\"地震\"},{App::FlightRadar,\"飞行雷达\"},{App::FlightRadar,\"航班雷达\"},{App::FlightRadar,\"雷达\"},"
+ },
+ "摸鱼": {
+  "where": "voice_add.hpp:286",
+  "code": "{App::Fishing,\"上班摸鱼\"},{App::Fishing,\"摸鱼\"},{App::Fishing,\"钓鱼\"},{App::Fishing,\"钓鱼app\"},"
+ },
+ "钓鱼app": {
+  "where": "voice_add.hpp:286",
+  "code": "{App::Fishing,\"上班摸鱼\"},{App::Fishing,\"摸鱼\"},{App::Fishing,\"钓鱼\"},{App::Fishing,\"钓鱼app\"},"
+ },
+ "已取消": {
+  "where": "native_services.cpp:817",
+  "code": "if(!allow){copy(answer_,\"已取消\");status(\"已取消\");}else status(\"正在思考\");"
+ },
+ "要执行：%s": {
+  "where": "native_services.cpp:1090",
+  "code": "if(*id){copy(approvalId_,id);approvalOn_=true;char shown[200];snprintf(shown,sizeof(shown),\"要执行：%s\",*command?command:\"一条电脑命令\");copy(answer_,shown);status(\"确认允许，下键取消\");}"
+ },
+ "一条电脑命令": {
+  "where": "native_services.cpp:1090",
+  "code": "if(*id){copy(approvalId_,id);approvalOn_=true;char shown[200];snprintf(shown,sizeof(shown),\"要执行：%s\",*command?command:\"一条电脑命令\");copy(answer_,shown);status(\"确认允许，下键取消\");}"
+ },
+ "正在加载纪念卡…": {
+  "where": "native_services.cpp:1815",
+  "code": "publish(current_,opening?\"正在加载纪念卡…\":checking?\"正在打卡·生成纪念卡…\":\"正在连接景点服务\",\"loading\");"
+ },
+ "正在打卡·生成纪念卡…": {
+  "where": "native_services.cpp:1815",
+  "code": "publish(current_,opening?\"正在加载纪念卡…\":checking?\"正在打卡·生成纪念卡…\":\"正在连接景点服务\",\"loading\");"
+ },
+ "卡片编号无效": {
+  "where": "native_services.cpp:1842",
+  "code": "if(!id){publish(current_,\"卡片编号无效\",\"error\");return;}"
+ },
+ "纪念卡加载失败": {
+  "where": "native_services.cpp:1857",
+  "code": "if(!cancelled())publish(current_,\"纪念卡加载失败\",\"error\");"
+ },
+ "已打开纪念卡": {
+  "where": "native_services.cpp:1860",
+  "code": "publish(current_,\"已打开纪念卡\",\"ready\");"
+ },
+ "建卡失败": {
+  "where": "native_services.cpp:1879",
+  "code": "if(!cardId){publish(current_,\"建卡失败\",\"error\");return;}"
+ },
+ "正在打开纪念卡…": {
+  "where": "native_services.cpp:1882",
+  "code": "publish(current_,\"正在打开纪念卡…\",\"loading\");"
+ },
+ "打卡失败": {
+  "where": "native_services.cpp:1902",
+  "code": "if(!cancelled())publish(current_,\"打卡失败\",\"error\");"
+ },
+ "正在连接钓鱼服务": {
+  "where": "native_services.cpp:1958",
+  "code": "publish(current_,\"正在连接钓鱼服务\",\"loading\");"
+ },
+ "钓鱼服务不可用": {
+  "where": "native_services.cpp:2006",
+  "code": "publish(current_,\"钓鱼服务不可用\",\"error\");"
+ },
+ "数据解析失败": {
+  "where": "native_services.cpp:2022",
+  "code": "publish(current_,ok?\"已更新\":\"数据解析失败\",ok?\"ready\":\"error\");"
+ },
+ "景点服务响应超时，请重试": {
+  "where": "live_services.cpp:1125",
+  "code": "model.livePhase=LivePhase::Error;copy(model.liveState,\"景点服务响应超时，请重试\");pending_=0;dirty=true;"
+ },
+ "钓鱼服务响应超时，请重试": {
+  "where": "live_services.cpp:1128",
+  "code": "model.livePhase=LivePhase::Error;copy(model.liveState,\"钓鱼服务响应超时，请重试\");pending_=0;dirty=true;"
+ }
+}

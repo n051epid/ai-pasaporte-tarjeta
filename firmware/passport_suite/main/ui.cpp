@@ -120,10 +120,10 @@ constexpr int kCells = 9;  // menu: a 3 x 3 page of icons
 constexpr unsigned kDrawRows = 20;
 struct Badge { const char* symbol; uint32_t color; uint32_t ink{}; const lv_font_t* font{}; };  // ink: the icon on its tile (0: the page's dark)
 // Pages that draw their own title and body (no hero card, heading or notice line).
-constexpr bool ownPage(App app){return app==App::Book||app==App::Feishu||app==App::Quake||app==App::Quiz||app==App::Hacker||app==App::Wifi||app==App::Sound||app==App::Motion||app==App::Forecast||app==App::Noise||app==App::Alarm||app==App::Stock||app==App::Macro||app==App::Typhoon||app==App::Hot||app==App::Memo||app==App::Dictation||app==App::Wheel||app==App::Score||app==App::Translate||app==App::Guard||app==App::Todo||app==App::Ledger||app==App::Health||app==App::Calc||app==App::Voice||app==App::Walkie||app==App::Train||app==App::FlightRadar||app==App::Attractions;}
+constexpr bool ownPage(App app){return app==App::Book||app==App::Feishu||app==App::Quake||app==App::Quiz||app==App::Hacker||app==App::Wifi||app==App::Sound||app==App::Motion||app==App::Forecast||app==App::Noise||app==App::Alarm||app==App::Stock||app==App::Macro||app==App::Typhoon||app==App::Hot||app==App::Memo||app==App::Dictation||app==App::Wheel||app==App::Score||app==App::Translate||app==App::Guard||app==App::Todo||app==App::Ledger||app==App::Health||app==App::Calc||app==App::Voice||app==App::Walkie||app==App::Train||app==App::FlightRadar||app==App::Attractions||app==App::Fishing||app==App::PassLkr;}
 // Once these pages show content, a refresh or the next item loads behind it instead of under the loading screen.
 bool keepsContent(App app,const Model& m){
-    return (app==App::Podcast&&m.podcastCount)||(app==App::Daily&&*m.page.daily.en)||(app==App::Quiz&&m.quizCount)||(app==App::Quake&&m.quakeCount)||(app==App::Hacker&&m.storyCount)||(app==App::Forecast&&m.page.forecast.days)||(app==App::Stock&&m.stockCount)||app==App::Macro||(app==App::Typhoon&&m.page.typhoon.count)||(app==App::Hot&&m.hotCount)||app==App::Memo||app==App::Translate||app==App::Guard||(app==App::Feishu&&m.page.feishu.count)||app==App::Train||(app==App::FlightRadar&&m.page.flights.count)||(app==App::Attractions&&(m.page.attractions.poi_count||m.page.attractions.card_count));
+    return (app==App::Podcast&&m.podcastCount)||(app==App::Daily&&*m.page.daily.en)||(app==App::Quiz&&m.quizCount)||(app==App::Quake&&m.quakeCount)||(app==App::Hacker&&m.storyCount)||(app==App::Forecast&&m.page.forecast.days)||(app==App::Stock&&m.stockCount)||app==App::Macro||(app==App::Typhoon&&m.page.typhoon.count)||(app==App::Hot&&m.hotCount)||app==App::Memo||app==App::Translate||app==App::Guard||app==App::PassLkr||(app==App::Feishu&&m.page.feishu.count)||app==App::Train||(app==App::FlightRadar&&m.page.flights.count)||(app==App::Attractions&&(m.page.attractions.poi_count||m.page.attractions.card_count))||(app==App::Fishing&&(m.page.fishingView.fish_count||m.page.fishingView.pond_count||m.page.fishingView.band_count));
 }
 // 健康记录's key hints (key_hints.hpp has the tabs).
 // 高铁查询's key hints (key_hints.hpp has the tabs).
@@ -160,6 +160,7 @@ Badge appBadge(App app){
     case App::Podcast: return {LV_SYMBOL_AUDIO,0xff8a73};
     case App::Words: return {LV_SYMBOL_EDIT,0x4bffc4};
     case App::Slides: return {LV_SYMBOL_PLAY,0x91c892};
+    case App::PassLkr: return {LV_SYMBOL_KEYBOARD,0xff6b6b};
     case App::Alert: return {LV_SYMBOL_WARNING,0xff5a5a};
     case App::Status: return {LV_SYMBOL_FILE,0xf472b6};
     case App::Calendar: return {LV_SYMBOL_LIST,0xff8a73};
@@ -175,6 +176,7 @@ Badge appBadge(App app){
     case App::Quake: return {LV_SYMBOL_GPS,0xff8a3d};
     case App::FlightRadar: return {ICON_PLANE,0x5fd3ff};
     case App::Attractions: return {ICON_TEMPLE,0x34d399,0,&passport_icon_font_24};  // 天坛 logo 用大号图标
+    case App::Fishing: return {LV_SYMBOL_GPS,0x38bdf8};  // 无鱼字形：用定位符号代表按位置钓鱼
     case App::Quiz: return {"?",0xfbbf24};
     case App::Hacker: return {"Y",0xff6600};
     case App::Wifi: return {LV_SYMBOL_WIFI,0x5fd3ff};
@@ -1307,6 +1309,131 @@ void renderAttractions(const Model& m){
     }
 }
 
+// 赛博钓鱼: 四个 tab（鱼塘 / 附近 / 海域 / 科普）共用一套紧凑列表。
+lv_obj_t *fishRoot,*fishMeta,*fishHead,*fishDetail,*fishDetailPanel;
+lv_obj_t *fishRows[7];
+lv_obj_t *fishTankView;                    // 我的鱼塘: 整屏自绘水族箱动画
+void drawFishTank(lv_event_t* e);          // 定义在 Painter 之后
+void initFishing(lv_obj_t* screen){
+    fishRoot=lv_obj_create(screen);box(fishRoot,0,35,240,257,kBg);
+    fishMeta=label(fishRoot,10,5,220,LV_FONT_DEFAULT,kMuted);lv_obj_set_height(fishMeta,20);
+    fishHead=label(fishRoot,10,28,220,LV_FONT_DEFAULT,kText);lv_obj_set_height(fishHead,20);
+    fishDetailPanel=card(fishRoot,54,72);
+    fishDetail=label(fishDetailPanel,6,4,204,LV_FONT_DEFAULT,kText);
+    lv_obj_set_height(fishDetail,64);lv_label_set_long_mode(fishDetail,LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_line_space(fishDetail,1,0);
+    for(unsigned i=0;i<7;++i){fishRows[i]=textRow(fishRoot,10,134+i*17,220,kMuted);lv_obj_set_height(fishRows[i],17);}
+    // 水族箱: 覆盖列表区，只在"我的鱼塘"tab 且非等待态显示。
+    fishTankView=lv_obj_create(fishRoot);box(fishTankView,8,52,224,200,0x0a1f2b,8);
+    lv_obj_set_style_border_width(fishTankView,0,0);
+    lv_obj_add_event_cb(fishTankView,drawFishTank,LV_EVENT_DRAW_MAIN,nullptr);
+}
+void renderFishing(const Model& m){
+    const auto& v=m.page.fishingView;char text[240];
+    snprintf(text,sizeof(text),"%s%s%s",fishing::tabName(v.tab),*v.device_id?" · ":"",*v.device_id?v.device_id:"");
+    if(v.alerts_unread){char tail[32]{};snprintf(tail,sizeof(tail)," ⚠塘 %u",v.alerts_unread);
+        snprintf(text+strlen(text),sizeof(text)-strlen(text),"%s",tail);}
+    setLabel(fishMeta,text);
+    snprintf(text,sizeof(text),"体力 %u/%u · 幸运券 %u · 再 %u 杆幸运",v.energy,v.energy_max,v.tickets,v.casts_to_lucky);
+    setLabel(fishHead,text);
+    // 我的鱼塘(tab=Pond)且非等待态 → 整屏水族箱动画；其余 tab / 等待态用原列表。
+    const bool tank=v.tab==fishing::Tab::Pond&&!v.cast_waiting;
+    visible(fishTankView,tank);visible(fishDetailPanel,!tank);
+    for(unsigned i=0;i<7;++i)visible(fishRows[i],!tank);
+    if(tank){drawModel=&m;lv_obj_invalidate(fishTankView);}
+    const auto line=[&](unsigned i,const char* s,bool picked){
+        setLabel(fishRows[i],s);
+        lv_obj_set_style_text_color(fishRows[i],lv_color_hex(picked?0x5fd3ff:0x9aa4b2),0);
+    };
+    if(v.tab==fishing::Tab::Pond&&!tank){
+        // 等待态的鱼塘页仍用列表（动画让位给等待进度条）。
+        // 体力行必须在鱼塘页也可见：这是用户判断"还能抛几杆"的唯一入口，别被"N 条鱼"覆盖。
+        // 体力=0 时明确提示可等恢复或用幸运券，避免抛竿被 429 拒后看起来像"没反应"。
+        if(v.energy==0&&v.tickets>0)snprintf(text,sizeof(text),"体力 0/%u · 券 %u（确认键用券抛）",v.energy_max,v.tickets);
+        else if(v.energy==0)snprintf(text,sizeof(text),"体力 0/%u · 等恢复或用券",v.energy_max);
+        else snprintf(text,sizeof(text),"体力 %u/%u · 券 %u · 再 %u 杆幸运",v.energy,v.energy_max,v.tickets,v.casts_to_lucky);
+        setLabel(fishHead,text);
+        if(v.fish_count){
+            const auto& f=v.fish[v.fish_index%v.fish_count];
+            snprintf(text,sizeof(text),"%s · %s\n%s",*f.species?f.species:"未命名",*f.rarity?f.rarity:"common",*f.place?f.place:"来源未知");
+        }else strcpy(text,"鱼塘还空着：确认键抛竿 · 长按上键找附近鱼塘");
+        if(v.has_cast&&*v.last_cast.result)snprintf(text+strlen(text),sizeof(text)-strlen(text),"\n抛竿：%s · %s",v.last_cast.result,*v.last_cast.species?v.last_cast.species:"空竿");
+        if(v.alerts_unread){char at[96]{};snprintf(at,sizeof(at),"\n⚠ %s 于 %s 来抛竿%s",*v.last_actor?v.last_actor:"有人",*v.last_alert_hm?v.last_alert_hm:"最近",v.last_alert_blocked?"（已被防护挡下）":"");
+            snprintf(text+strlen(text),sizeof(text)-strlen(text),"%s",at);}
+        setLabel(fishDetail,text);
+        for(unsigned i=0;i<7;++i){
+            if(i<v.fish_count){const auto& f=v.fish[i];snprintf(text,sizeof(text),"%s%s · %s",i==v.fish_index?"> ":"  ",*f.species?f.species:"未命名",*f.rarity?f.rarity:"common");line(i,text,i==v.fish_index);}
+            else line(i,"",false);
+        }
+    }else if(v.tab==fishing::Tab::Nearby){
+        snprintf(text,sizeof(text),"%u 个附近鱼塘",v.pond_count);setLabel(fishHead,text);
+        if(v.pond_count){
+            const auto& p=v.ponds[v.pond_index%v.pond_count];
+            snprintf(text,sizeof(text),"%s · %s\n距离 %lu m · 鱼 %u 条\n确认键抛竿，默认抢走",*p.nickname?p.nickname:"鱼塘",*p.mac?p.mac:"--",static_cast<unsigned long>(p.dist_m),p.fish_count);
+        }else strcpy(text,"附近没有鱼塘：确认键也可远抛到海域");
+        if(v.has_cast&&*v.last_cast.result)snprintf(text+strlen(text),sizeof(text)-strlen(text),"\n抛竿：%s · %s",v.last_cast.result,*v.last_cast.place?v.last_cast.place:"");
+        setLabel(fishDetail,text);
+        for(unsigned i=0;i<7;++i){
+            if(i<v.pond_count){const auto& p=v.ponds[i];snprintf(text,sizeof(text),"%s%lu m %s",i==v.pond_index?"> ":"  ",static_cast<unsigned long>(p.dist_m),*p.nickname?p.nickname:*p.mac?p.mac:"鱼塘");line(i,text,i==v.pond_index);}
+            else line(i,"",false);
+        }
+    }else if(v.tab==fishing::Tab::Sea){
+        snprintf(text,sizeof(text),"%s · %lu km%s",*v.area_name?v.area_name:"附近海域",static_cast<unsigned long>(v.area_km),*v.sea_name?" · ":"");
+        if(*v.sea_name)snprintf(text+strlen(text),sizeof(text)-strlen(text),"%s",v.sea_name);
+        setLabel(fishHead,text);
+        if(v.band_count){
+            const auto& b=v.bands[v.band_index%v.band_count];
+            snprintf(text,sizeof(text),"%s\n",*b.name?b.name:"水层");
+            for(unsigned i=0;i<b.fish_count&&strlen(text)<190;++i)snprintf(text+strlen(text),sizeof(text)-strlen(text),"%s%s ",i?", ":"",*b.fish[i].name?b.fish[i].name:"?");
+        }else strcpy(text,"长按下键刷新海域图鉴");
+        setLabel(fishDetail,text);
+        for(unsigned i=0;i<7;++i){
+            if(i<v.band_count){const auto& b=v.bands[i];snprintf(text,sizeof(text),"%s%s",i==v.band_index?"> ":"  ",*b.name?b.name:"水层");line(i,text,i==v.band_index);}
+            else line(i,"",false);
+        }
+    }else{
+        const auto& s=v.science;
+        // 水深区间用 ASCII 连字符，不用 U+2013 en-dash（字库缺字会显示成方块）。
+        snprintf(text,sizeof(text),"%s · %s · %s\n%s %u-%um\n%s",*s.scientific_name?s.scientific_name:"未查到",*s.family_name?s.family_name:"",*s.depth_band?s.depth_band:"",*s.class_name?s.class_name:"",s.depth_min,s.depth_max,*s.distribution?s.distribution:"确认鱼塘里的鱼查看科普");
+        setLabel(fishDetail,text);
+        const char* rows[]{s.order_name,s.diet,s.identification,s.thumb_path,"","",""};
+        for(unsigned i=0;i<7;++i){snprintf(text,sizeof(text),"%s%s",i?"  ":"> ",*rows[i]?rows[i]:"");line(i,text,false);}
+    }
+    // 上钩逃离提醒：服务端结算后的文案持续显示到下次抛竿（新 cast 会清掉）。
+    // 倒计时期间优先显示进度条，揭晓后再展示这条提醒。
+    if(v.hook_notice_kind&&!v.cast_waiting){
+        snprintf(text,sizeof(text),"%s%s",v.hook_notice_kind==2?"【鱼跑了】":"【已收竿】",v.hook_notice);
+        setLabel(fishDetail,text);
+    }
+    // 抛竿后进入"静待咬钩"：结果先不揭示，详情区显示正计时进度条，到点由 tick 揭晓并响铃。
+    // 用户要"一秒一秒往上记"：显示已等待时长 mm:ss（不是倒数），最长 30 分钟。
+    if(v.cast_waiting){
+        // 还没从服务器同步到这竿的总等待：宁可显示 --:--，也不要显示误导性的 00:00。
+        // 正常路径下 /cast 或 /me 的 pending_cast 会把 wait_ms 带回来，立即切换成真实计时。
+        if(v.last_cast.wait_ms==0){
+            snprintf(text,sizeof(text),"静待咬钩 --:-- · 体力 %u/%u",v.energy,v.energy_max);
+            setLabel(fishHead,text);
+            snprintf(text,sizeof(text),"[.......]\n鱼竿已抛出，浮漂下沉…\n正在同步服务器等待时间…");
+            setLabel(fishDetail,text);
+            for(unsigned i=0;i<7;++i)line(i,"",false);
+            return;
+        }
+        uint32_t total=v.last_cast.wait_ms;  // 总长复用 cast.wait_ms（含 /me 恢复）
+        uint32_t elapsed_ms=total>v.wait_left_ms?total-v.wait_left_ms:0;
+        uint32_t elapsed_s=elapsed_ms/1000;
+        // 体力并入计时行，等待期间也能看到剩余体力。
+        snprintf(text,sizeof(text),"静待咬钩 %02u:%02u · 体力 %u/%u",
+                 (unsigned)(elapsed_s/60),(unsigned)(elapsed_s%60),v.energy,v.energy_max);
+        setLabel(fishHead,text);
+        unsigned filled=7*elapsed_ms/total;if(filled>7)filled=7;
+        char bar[40]{};bar[0]='[';for(unsigned i=0;i<7;++i)bar[1+i]=i<filled?'#':'.';bar[8]=']';bar[9]=0;
+        snprintf(text,sizeof(text),"%s\n鱼竿已抛出，浮漂下沉…\n%s · 已有竿在水中(确认不重抛)",bar,
+                 *v.last_cast.place?v.last_cast.place:"等鱼咬钩");
+        setLabel(fishDetail,text);
+        for(unsigned i=0;i<7;++i)line(i,"",false);
+    }
+}
+
 // 打卡成功后全屏显示纪念卡：240×320 RGB565，与身份牌照片同一显示路径。
 // 覆盖在 lv_layer_top，独立于页面切换；任意键关闭。
 lv_obj_t *cardPhotoRoot{nullptr},*cardPhotoImg{nullptr};
@@ -1367,10 +1494,27 @@ void ensureAtrLoadingUI(){
 void renderAtrLoading(const Runtime& runtime){
     ensureAtrLoadingUI();
     const auto& m=runtime.model;
-    const bool loading=runtime.active()==App::Attractions&&runtime.model.live&&
+    // 景点页与钓鱼页都用这张全屏半透明遮罩：钓鱼页 keepsContent=true 会被全局
+    // connectionRoot 排除，过去没有专属遮罩→转圈与详情文字叠在一起。这里让钓鱼页
+    // loading 时也显示完整遮罩，进入倒计时/Ready 后自动隐藏。
+    const bool pageLoading=(runtime.active()==App::Attractions||runtime.active()==App::Fishing);
+    const bool loading=pageLoading&&runtime.model.live&&
         m.livePhase==LivePhase::Loading&&*m.liveState&&!card_photo::showing();
-    if(loading){
+    // 钓鱼页被 keepsContent 排除在全局 connectionRoot 之外，错误态若也隐藏本遮罩，
+    // 后端真实原因（体力不足/冷却中…）就无处显示——用户只看到"正在连接"一闪而过，
+    // 误以为服务故障。这里让钓鱼页 Error 态继续显示遮罩并露出文案（转圈停、文案变红），
+    // 5 秒后自动淡出，既不卡住用户也给了足够的阅读时间。
+    static uint64_t fishingErrorAt{}; static char lastErrText[96]{};
+    const bool fishingError=runtime.active()==App::Fishing&&m.live&&
+        m.livePhase==LivePhase::Error&&*m.liveState&&!card_photo::showing();
+    if(fishingError&&strcmp(lastErrText,m.liveState)){           // 新错误文案：重新计时
+        snprintf(lastErrText,sizeof(lastErrText),"%s",m.liveState);fishingErrorAt=esp_timer_get_time();
+    }
+    const bool showErr=fishingError&&fishingErrorAt&&esp_timer_get_time()-fishingErrorAt<5000000;
+    if(loading||showErr){
         setLabel(atrLoadingText,m.liveState);
+        setTextColor(atrLoadingText,lv_color_hex(showErr?0xff8a6b:0xe8f4ef),0);
+        visible(atrLoadingSpinner,loading);  // 错误态停转圈，只留红字提示
         if(lv_obj_has_flag(atrLoadingRoot,LV_OBJ_FLAG_HIDDEN))lv_obj_remove_flag(atrLoadingRoot,LV_OBJ_FLAG_HIDDEN);
         lv_obj_move_foreground(atrLoadingRoot);
     }else if(!lv_obj_has_flag(atrLoadingRoot,LV_OBJ_FLAG_HIDDEN)){
@@ -1493,6 +1637,72 @@ struct Painter{
     }
 };
 Painter painter(lv_event_t* e){Painter p{lv_event_get_layer(e),{}};lv_obj_get_coords(lv_event_get_target_obj(e),&p.area);return p;}
+
+// —— 赛博钓鱼 · 我的水族箱 ——
+// 整屏自绘动画: 水体+光柱+气泡+水草+按稀有度上色的小鱼。
+// 鱼的位置全部由 esp_timer 时间函数算出，不占 Model 内存（Model 卡在 10KiB 边缘）。
+constexpr uint32_t kTankRarityColor[4]={0x9aa4b2,0x5fd3ff,0xb98cff,0xffc861}; // common/rare/epic/legend
+void drawFishTank(lv_event_t* e){
+    const auto& m=*drawModel;const auto& v=m.page.fishingView;
+    auto p=painter(e);
+    const int W=p.area.x2-p.area.x1,H=p.area.y2-p.area.y1;
+    const uint64_t ms=esp_timer_get_time()/1000;
+    // 水体: 上浅下深四条带
+    const uint32_t bands[4]={0x0e2735,0x0c2130,0x0a1c2a,0x081724};
+    for(int b=0;b<4;++b)p.rect(0,b*H/4,W,(b+1)*H/4,bands[b]);
+    // 水面波纹
+    for(int x=0;x<W;x+=16){const int y=6+int(lv_trigo_sin(int(ms/380)+x*11)*2/32767);p.line(x,y,x+11,y,0x1c4a5e,1);}
+    // 斜射光柱: 随时间缓慢摆动
+    for(int i=0;i<3;++i){const int top=14+i*56+int(lv_trigo_sin(int(ms/1400)+i*90)*10/32767);
+        p.line(top,0,top+34,H,0x123f52,1);p.line(top+5,0,top+38,H,0x103a4b,1);}
+    // 气泡: 从底部按不同相位上升，到顶循环
+    for(unsigned i=0;i<9;++i){const unsigned span=220,phase=(ms/26+i*47)%span;
+        const int bx=14+(i*37)%(W-28),by=H-6-int(phase*(H-16)/span),r=1+(i%3);
+        p.rect(bx-r,by-r,bx+r,by+r,0x2f6f85,LV_RADIUS_CIRCLE);}
+    // 水草: 底部随水流轻微摆动
+    for(unsigned i=0;i<6;++i){const int gx=12+i*38,sway=int(lv_trigo_sin(int(ms/700)+i*70)*7/32767);
+        const int gh=26+(i%3)*10;p.line(gx,H,gx+sway,H-gh,0x1d6b52,3);p.line(gx+6,H,gx+6-sway,H-gh+6,0x185c47,2);}
+    // 小鱼: 按稀有度上色，左右巡游 + 上下浮动；选中的鱼加高亮圈和名字。
+    const unsigned n=v.fish_count;
+    if(!n){
+        p.text("鱼塘还空着",8,H/2-16,W-8,0x8fb0bf,LV_TEXT_ALIGN_CENTER);
+        p.text("去附近鱼塘抛竿，钓到的鱼会游进来",8,H/2,W-8,0x5f8497,LV_TEXT_ALIGN_CENTER);
+    }else{
+        const unsigned picked=v.fish_index%n;
+        for(unsigned i=0;i<n;++i){
+            const auto& f=v.fish[i];const uint8_t r=fishing::rarityIndex(f.rarity);
+            const uint32_t color=kTankRarityColor[r];const bool on=i==picked;
+            const int lane=22+(i*31)%(H-58);
+            const int span=W-40;
+            // 每条鱼速度/相位不同，来回游（三角波）
+            const int64_t ph=int64_t(ms/1000)*(900+r*260)+i*4300;
+            const int tri=int(std::llabs(ph%(2*span)-span));
+            const int x=tri<(span/2)?tri:span-tri;   // 往返 0..span
+            const int dir=(ph%(2*span)<span)?1:-1;   // 行进方向
+            const int y=lane+int(lv_trigo_sin(int(ms/500)+i*80)*6/32767);
+            const int sz=6+(r>0?1:0);
+            if(on){lv_draw_arc_dsc_t ring;lv_draw_arc_dsc_init(&ring);ring.center={p.area.x1+x,p.area.y1+y};
+                ring.radius=sz+7;ring.width=1;ring.color=lv_color_hex(color);ring.start_angle=0;ring.end_angle=360;lv_draw_arc(p.layer,&ring);}
+            // 尾鳍在行进方向反侧
+            p.line(x+(dir>0?-sz:sz),y,x+(dir>0?-sz-6:sz+6),y-5,color,2);
+            p.line(x+(dir>0?-sz:sz),y,x+(dir>0?-sz-6:sz+6),y+5,color,2);
+            p.rect(x-sz,y-4,x+sz,y+4,color,LV_RADIUS_CIRCLE);
+            p.rect(x+(dir>0?sz-4:-sz+2),y-1,x+(dir>0?sz-2:-sz+4),y+1,0x0a1f2b,LV_RADIUS_CIRCLE);
+            if(on)p.text(f.species,x-30,y-18,x+30+strlen(f.species)*6,color);
+        }
+    }
+    // 底部信息条（半透明浮层）。只放一行：两行时第二行落在 H-12，行高约 20px
+    // 会越过 view 底边(H=200)被裁剪，真机上表现为"下面遮挡/文字被切一半"。
+    // 操作提示交给全局 footer(y=292..320)，这里不重复。
+    lv_draw_rect_dsc_t bar;lv_draw_rect_dsc_init(&bar);bar.radius=6;
+    bar.bg_color=lv_color_hex(0x06131d);bar.bg_opa=LV_OPA_80;
+    lv_area_t ba{p.area.x1+4,p.area.y1+H-30,p.area.x2-4,p.area.y1+H-6};lv_draw_rect(p.layer,&bar,&ba);
+    char line[96];
+    if(n){const auto& f=v.fish[v.fish_index%n];
+        snprintf(line,sizeof(line),"%s · %s · %s",*f.species?f.species:"未命名",*f.rarity?f.rarity:"common",*f.place?f.place:"来源未知");}
+    else snprintf(line,sizeof(line),"体力 %u/%u · 券 %u · 再 %u 杆幸运",v.energy,v.energy_max,v.tickets,v.casts_to_lucky);
+    p.text(line,8,H-26,W-8,0xdce8ef);
+}
 // WiFi 工具箱: four tabs over one custom-drawn panel (a channel chart, ping rows, a device list or the wake target).
 lv_obj_t *wifiRoot,*wifiTabs[4],*wifiTabText[4],*wifiView,*wifiInfo,*wifiStatus;
 // Congestion per 2.4 GHz channel: each network weighs on its own channel and, less, on the two either side.
@@ -3220,14 +3430,14 @@ void renderStopwatch(const Model& m){
     }
     setLabel(swLaps,shown?laps:"运行中按「上」计次");
 }
-// PPT page: a talk timer over the computer link and the last key sent.
-void initSlides(lv_obj_t* screen){
+// PPT / 一键锁屏 page: a BLE HID keyboard link, a talk timer or the lock shortcut, and the last key sent.
+void initSlides(lv_obj_t* screen,bool lock=false){
     slidesRoot=lv_obj_create(screen);box(slidesRoot,0,35,240,257,kBg);
-    auto* chip=lv_obj_create(slidesRoot);box(chip,8,4,84,24,kAccent,12);auto* chipText=label(chip,0,2,84,LV_FONT_DEFAULT,kBg);setTextAlign(chipText,LV_TEXT_ALIGN_CENTER,0);setLabel(chipText,"PPT 翻页");
+    auto* chip=lv_obj_create(slidesRoot);box(chip,8,4,84,24,kAccent,12);auto* chipText=label(chip,0,2,84,LV_FONT_DEFAULT,kBg);setTextAlign(chipText,LV_TEXT_ALIGN_CENTER,0);setLabel(chipText,lock?"一键锁屏":"PPT 翻页");
     slidesLink=label(slidesRoot,100,6,132,LV_FONT_DEFAULT,kMuted);setTextAlign(slidesLink,LV_TEXT_ALIGN_RIGHT,0);
     auto* card=lv_obj_create(slidesRoot);box(card,8,34,224,120,kPanel,12);lv_obj_set_style_border_width(card,1,0);lv_obj_set_style_border_color(card,lv_color_hex(kBorder),0);
-    auto* title=label(card,12,8,200,LV_FONT_DEFAULT,kMuted);setLabel(title,"演讲计时");
-    slidesTime=label(card,0,32,224,&lv_font_montserrat_48,kText);setTextAlign(slidesTime,LV_TEXT_ALIGN_CENTER,0);
+    auto* title=label(card,12,8,200,LV_FONT_DEFAULT,kMuted);setLabel(title,tr(lock?"锁住 Mac / Win 屏幕":"演讲计时"));
+    slidesTime=label(card,0,32,224,lock?&lv_font_montserrat_14:&lv_font_montserrat_48,kText);setTextAlign(slidesTime,LV_TEXT_ALIGN_CENTER,0);
     slidesCaption=label(card,12,92,200,LV_FONT_DEFAULT,kMuted);setTextAlign(slidesCaption,LV_TEXT_ALIGN_CENTER,0);
     auto* lower=lv_obj_create(slidesRoot);box(lower,8,160,224,86,kPanel,12);lv_obj_set_style_border_width(lower,1,0);lv_obj_set_style_border_color(lower,lv_color_hex(kBorder),0);
     slidesStatus=label(lower,12,6,200,LV_FONT_DEFAULT,kMuted);lv_obj_set_height(slidesStatus,20);
@@ -3236,16 +3446,20 @@ void initSlides(lv_obj_t* screen){
 }
 void renderSlides(const Runtime& runtime){
     const auto& m=runtime.model;char text[64];
-    const uint64_t elapsed=esp_timer_get_time()/1000000-m.slidesStarted;
-    if(elapsed>=3600)snprintf(text,sizeof(text),"%llu:%02llu:%02llu",elapsed/3600,elapsed/60%60,elapsed%60);else snprintf(text,sizeof(text),"%02llu:%02llu",elapsed/60,elapsed%60);
-    setLabel(slidesTime,text);setTextColor(slidesTime,lv_color_hex(kAccent),0);
-    setLabel(slidesCaption,"退出本页即结束计时");
+    const bool lock=runtime.active()==App::PassLkr;
+    if(lock){setLabel(slidesTime,tr("Win+L / Ctrl+Cmd+Q"));setLabel(slidesCaption,tr("短按上锁屏 · 长按下解锁"));}
+    else{
+        const uint64_t elapsed=esp_timer_get_time()/1000000-m.slidesStarted;
+        if(elapsed>=3600)snprintf(text,sizeof(text),"%llu:%02llu:%02llu",elapsed/3600,elapsed/60%60,elapsed%60);else snprintf(text,sizeof(text),"%02llu:%02llu",elapsed/60,elapsed%60);
+        setLabel(slidesTime,text);setLabel(slidesCaption,"退出本页即结束计时");
+    }
+    setTextColor(slidesTime,lv_color_hex(kAccent),0);
     const bool off=!runtime.settings().bluetoothEnabled;
     setLabel(slidesLink,off?"蓝牙已关闭":m.slidesReady?"已连接":m.bleEncrypted?"正在连接键盘":m.bleConnected?"正在配对":"未连接");
     setTextColor(slidesLink,lv_color_hex(m.slidesReady?kAccent:kWarn),0);
-    setLabel(slidesStatus,off?"● 请在设置中打开蓝牙":m.slidesReady?"● 可以翻页":"● 在电脑蓝牙中添加此设备");
-    setTextColor(slidesStatus,lv_color_hex(m.slidesReady?kAccent:kWarn),0);
-    const char* names[]={"上一页","下一页","开始放映","黑屏","结束放映"};
+    setLabel(slidesStatus,*m.lastNotice?tr(m.lastNotice):off?"● 请在设置中打开蓝牙":m.slidesReady?(lock?"● 可以锁屏":"● 可以翻页"):"● 在电脑蓝牙中添加此设备");
+    setTextColor(slidesStatus,lv_color_hex(!*m.lastNotice&&m.slidesReady?kAccent:kWarn),0);
+    const char* names[]={"上一页","下一页","开始放映","黑屏","结束放映","锁屏命令","解锁命令"};
     if(!m.slidesPressed)text[0]=0;else {char sent[24];snprintf(sent,sizeof(sent),"%s",tr(m.slidesFailed?"未发送：":"已发送："));snprintf(text,sizeof(text),"%s%s",sent,tr(names[static_cast<unsigned>(m.slidesLast)]));}
     setLabel(slidesLast,text);setTextColor(slidesLast,lv_color_hex(m.slidesFailed?kWarn:kText),0);
 #ifdef PASSPORT_DEVICE
@@ -3259,8 +3473,8 @@ void renderConnection(const Runtime& runtime){
     // Once its list is shown, media reports loading and errors on its own status line.
     // A XiaoZhi activation code ("验证码 123456") covers any page, also one that keeps its content, with how to bind.
     const bool code=model.live&&app!=App::Home&&app!=App::Menu&&strstr(model.liveState,"验证码 ");
-    // 景点页有自己的全屏遮罩 atrLoadingRoot：这里必须排除，否则加载时会与它叠成两层转圈。
-    const bool connecting=app!=App::Attractions&&(pairing||code||(model.live&&app!=App::Home&&app!=App::Focus&&app!=App::Settings&&app!=App::Menu&&app!=App::Words&&!(app==App::Radio&&model.mediaCount)&&!keepsContent(app,model)&&model.livePhase!=LivePhase::Ready));
+    // 景点页/钓鱼页有自己的全屏遮罩 atrLoadingRoot：这里必须排除，否则加载时会与它叠成两层转圈。
+    const bool connecting=app!=App::Attractions&&app!=App::Fishing&&app!=App::PassLkr&&(pairing||code||(model.live&&app!=App::Home&&app!=App::Focus&&app!=App::Settings&&app!=App::Menu&&app!=App::Words&&!(app==App::Radio&&model.mediaCount)&&!keepsContent(app,model)&&model.livePhase!=LivePhase::Ready));
     visible(connectionRoot,connecting);
     if(!connecting)return;
     const bool error=!pairing&&model.livePhase==LivePhase::Error;setLabel(connectionTitle,pairing?"电脑配对":profile(app).title);
@@ -3270,8 +3484,10 @@ void renderConnection(const Runtime& runtime){
     // Pages that need the computer explain the first setup; 小智语音 shows how to bind a new board under its code.
     const char* shown=error?model.liveState:model.connectionState;
     const bool setup=needsComputer(app)&&(strstr(shown,"电脑助手")||strstr(shown,"电脑蓝牙"));
+    // 钓鱼页 error 时主消息(connectionMessage)已显示后端真实原因（体力不足/冷却中/券不足/数据解析失败…），
+    // 下面再写"连接失败，请重试"是误导——那不是连接失败。留空交给主消息即可；其它 app 维持原样。
     setLabel(connectionHint,pairing?"请核对电脑上的配对码":setup?"首次使用：电脑安装 AI Passport 助手，USB 连接后点「配对设备」"
-        :*model.liveLines[0]&&(error||code||app==App::Radio||voiceChat(app))?model.liveLines[0]:error?"连接失败，请重试":"请稍候");
+        :*model.liveLines[0]&&(error||code||app==App::Radio||voiceChat(app))?model.liveLines[0]:error?(app==App::Fishing?"":"连接失败，请重试"):"请稍候");
 }
 // A window reads "5小时" with "2:10 重置" beside it, or "6天3时重置" when more than a day remains.
 void quotaLine(char* name,char* reset,size_t size,const Model::Quota& q){
@@ -3488,6 +3704,7 @@ void uiInit() {
     else if(guiApp==App::Podcast)initPodcast(screen);
     else if(guiApp==App::Words)initWords(screen);
     else if(guiApp==App::Slides)initSlides(screen);
+    else if(guiApp==App::PassLkr)initSlides(screen,true);
     else if(guiApp==App::Status)initStatus(screen);
     else if(guiApp==App::Qr)initQr(screen);
     else if(guiApp==App::Calendar)initCalendar(screen);
@@ -3501,6 +3718,7 @@ void uiInit() {
     else if(guiApp==App::Quake)initQuake(screen);
     else if(guiApp==App::FlightRadar)initFlightRadar(screen);
     else if(guiApp==App::Attractions)initAttractions(screen);
+    else if(guiApp==App::Fishing)initFishing(screen);
     else if(guiApp==App::Quiz)initQuiz(screen);
     else if(guiApp==App::Hacker)initHacker(screen);
     else if(guiApp==App::Wifi)initWifi(screen);
@@ -3671,7 +3889,7 @@ void uiRender(const Runtime& runtime) {
     } else if(app==App::Radio){renderMedia(model);
     } else if(app==App::Podcast){renderPodcast(model);
     } else if(app==App::Words){renderWords(model);
-    } else if(app==App::Slides){renderSlides(runtime);
+    } else if(app==App::Slides||app==App::PassLkr){renderSlides(runtime);
     } else if(app==App::Status){renderStatus(model);
     } else if(app==App::Qr){renderQr(runtime);
     } else if(app==App::Calendar){renderCalendar(model);
@@ -3685,6 +3903,7 @@ void uiRender(const Runtime& runtime) {
     } else if(app==App::Quake){renderQuake(model);
     } else if(app==App::FlightRadar){renderFlightRadar(model);
     } else if(app==App::Attractions){renderAttractions(model);
+    } else if(app==App::Fishing){renderFishing(model);
     } else if(app==App::Quiz){renderQuiz(model);
     } else if(app==App::Hacker){renderHacker(model);
     } else if(app==App::Wifi){renderWifi(model);
@@ -3843,7 +4062,7 @@ unsigned uiFlushPixels(){return flushPixels.load();}
 unsigned uiFlushMicros(){return flushMicros.load();}
 unsigned uiMemoryPeak(){return uiPeak.load();}
 // Whether the page itself moves; a footer too long for the bar only scrolls itself (uiAnimate).
-bool bodyAnimating(const Runtime& runtime) {return runtime.power(esp_timer_get_time()/1000000)==Power::Awake&&(runtime.active()==App::Alert||(runtime.active()==App::Torch&&esp_timer_get_time()/1000000-runtime.model.torchChanged<3)||(runtime.active()==App::Stopwatch&&runtime.model.swRunning)||(runtime.active()==App::News&&*runtime.model.liveLines[0])||runtime.active()==App::Sound||(runtime.active()==App::FlightRadar&&runtime.model.page.flights.count&&runtime.model.livePhase==LivePhase::Ready)||(runtime.active()==App::Memo&&(runtime.model.listening()||(runtime.model.memoSavedAt&&esp_timer_get_time()/1000000-runtime.model.memoSavedAt<5)))||((runtime.active()==App::Status||runtime.active()==App::Translate)&&runtime.model.listening())||(runtime.active()==App::Todo&&(runtime.model.listening()||runtime.model.todoRinging))||((runtime.active()==App::Ledger||runtime.active()==App::Health||runtime.active()==App::Calc||runtime.active()==App::Voice||runtime.active()==App::Alarm||runtime.active()==App::Countdown||speaksToo(runtime.active()))&&runtime.model.listening())||(runtime.active()==App::Wheel&&(runtime.model.listening()||(runtime.model.wheelSpunAt&&uint64_t(esp_timer_get_time())-runtime.model.wheelSpunAt<Model::kWheelSpin+500000)))||(runtime.active()==App::Dictation&&(runtime.model.listening()||(runtime.model.dictationAt&&esp_timer_get_time()/1000000-runtime.model.dictationAt<5)))||*runtime.model.pairingCode||(runtime.model.live&&runtime.model.livePhase==LivePhase::Loading&&runtime.active()!=App::Home&&runtime.active()!=App::Focus&&runtime.active()!=App::Menu&&runtime.active()!=App::Settings&&runtime.active()!=App::Words&&!keepsContent(runtime.active(),runtime.model)));}
+bool bodyAnimating(const Runtime& runtime) {return runtime.power(esp_timer_get_time()/1000000)==Power::Awake&&(runtime.active()==App::Alert||(runtime.active()==App::Torch&&esp_timer_get_time()/1000000-runtime.model.torchChanged<3)||(runtime.active()==App::Stopwatch&&runtime.model.swRunning)||(runtime.active()==App::News&&*runtime.model.liveLines[0])||runtime.active()==App::Sound||(runtime.active()==App::FlightRadar&&runtime.model.page.flights.count&&runtime.model.livePhase==LivePhase::Ready)||(runtime.active()==App::Memo&&(runtime.model.listening()||(runtime.model.memoSavedAt&&esp_timer_get_time()/1000000-runtime.model.memoSavedAt<5)))||((runtime.active()==App::Status||runtime.active()==App::Translate)&&runtime.model.listening())||(runtime.active()==App::Todo&&(runtime.model.listening()||runtime.model.todoRinging))||((runtime.active()==App::Ledger||runtime.active()==App::Health||runtime.active()==App::Calc||runtime.active()==App::Voice||runtime.active()==App::Alarm||runtime.active()==App::Countdown||speaksToo(runtime.active()))&&runtime.model.listening())||(runtime.active()==App::Wheel&&(runtime.model.listening()||(runtime.model.wheelSpunAt&&uint64_t(esp_timer_get_time())-runtime.model.wheelSpunAt<Model::kWheelSpin+500000)))||(runtime.active()==App::Dictation&&(runtime.model.listening()||(runtime.model.dictationAt&&esp_timer_get_time()/1000000-runtime.model.dictationAt<5)))||(runtime.active()==App::Fishing&&runtime.model.page.fishingView.wait_deadline_us&&(runtime.model.page.fishingView.cast_waiting||esp_timer_get_time()-int64_t(runtime.model.page.fishingView.wait_deadline_us)<1500000))||(runtime.active()==App::Fishing&&runtime.model.page.fishingView.tab==fishing::Tab::Pond&&!runtime.model.page.fishingView.cast_waiting)||(runtime.active()==App::Fishing&&runtime.model.live&&runtime.model.livePhase==LivePhase::Error)||*runtime.model.pairingCode||(runtime.model.live&&runtime.model.livePhase==LivePhase::Loading&&runtime.active()!=App::Home&&runtime.active()!=App::Focus&&runtime.active()!=App::Menu&&runtime.active()!=App::Settings&&runtime.active()!=App::Words&&!keepsContent(runtime.active(),runtime.model)));}
 bool uiAnimating(const Runtime& runtime) {return bodyAnimating(runtime)||(footerScrolling&&runtime.power(esp_timer_get_time()/1000000)==Power::Awake);}
 void uiCapture(const char* name) {
 #ifdef PASSPORT_DEVICE

@@ -3,6 +3,7 @@
 #include "portal_protocol.hpp"
 #include "socket_ipv4.hpp"
 #include "board.hpp"
+#include "ble_slides.hpp"
 #include "identity.hpp"
 #include "media_catalog.hpp"
 #include "podcast_catalog.hpp"
@@ -389,6 +390,7 @@ esp_err_t WifiPortal::status(httpd_req_t* request){
     cJSON_AddStringToObject(json,"firmware",esp_app_get_description()->version);
     SystemSettings saved{};SettingsStore store;cJSON_AddBoolToObject(json,"bluetooth_enabled",store.load(saved)&&saved.bluetoothEnabled);
     cJSON_AddStringToObject(json,"bluetooth_name",board::bluetoothName());
+    cJSON_AddBoolToObject(json,"lock_pw_set",slidesBle.hasPassword());
     char deviceNumber[16];identityDeviceNumber(deviceNumber,sizeof(deviceNumber));cJSON_AddStringToObject(json,"device_number",deviceNumber);
     cJSON_AddNumberToObject(json,"language",static_cast<unsigned>(uiLanguage));
     auto* station=esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");esp_netif_ip_info_t address{};if(station)esp_netif_get_ip_info(station,&address);char stationIp[16];snprintf(stationIp,sizeof(stationIp),IPSTR,IP2STR(&address.ip));cJSON_AddStringToObject(json,"station_ip",stationIp);

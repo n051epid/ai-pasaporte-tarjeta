@@ -30,7 +30,7 @@ APPS_HPP = ROOT / "firmware/passport_suite/main/apps.hpp"
 # 菜单顺序（kAllFunctions），仅用于 template 的输出顺序；mask 由枚举解析得到，
 # 与此顺序无关。coreApp 的 Settings 也列在里面，但固件恒定保留。
 MENU_ORDER = """Chat BlackDove Memo Dictation Translate Ledger Calc Todo Walkie
-Codex Feishu Monitor Guard Slides Status Focus Alarm
+Codex Feishu Monitor Guard Slides PassLkr Status Focus Alarm
 Calendar Countdown Stopwatch Forecast Typhoon Quake FlightRadar Train History
 Rate Stock Macro News Hot Hacker Quiz Daily
 Book Words Radio Podcast Noise Sound Sonar Score
@@ -50,7 +50,7 @@ LABELS = {
     "Todo": "待办提醒", "Ledger": "语音记账", "Calc": "语音计算器", "Voice": "语音指令",
     "Walkie": "对讲机", "Macro": "宏观雷达", "Score": "记分牌", "Feishu": "飞书提醒",
     "Book": "电子书", "Health": "健康记录", "Train": "高铁查询", "BlackDove": "黑鸽语音",
-    "FlightRadar": "飞行雷达", "Attractions": "景点",
+    "FlightRadar": "飞行雷达", "Attractions": "景点", "PassLkr": "一键锁屏",
 }
 
 ALL_ON = 0xFFFFFFFFFFFFFFFF

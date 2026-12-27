@@ -28,6 +28,7 @@ inline const char* keyHint(App app,SettingsPage page,bool focusRunning,bool pair
     if(app==App::Words)return "上下：切换  |  确认：朗读  |  长按上：认识  |  长按下：不认识  |  长按确认：返回";
     // Local keys; the BLE link state is on the page itself.
     if(app==App::Slides)return "上下：翻页  |  确认：开始放映  |  长按上：黑屏  |  长按下：结束放映  |  长按确认：返回";
+    if(app==App::PassLkr)return "上：锁屏  |  长按下：解锁  |  长按确认：返回";
     if(app==App::Calendar)return tab==2?"上下：前后一天  |  确认：返回月历":alt?"上下：前后一天  |  确认：月相节气":"上下：日 | 长按：月 | 确认：黄历";
     if(app==App::Stopwatch)return alt?"确认：暂停  |  上：计次":"确认：开始  |  下：复位";
     // 汇率, 自选股 (its list) and 倒数日 tab: 0 the page, 1 listening, 2 recognising, 3 a delete asked.
@@ -48,6 +49,7 @@ inline const char* keyHint(App app,SettingsPage page,bool focusRunning,bool pair
     if(app==App::Quake&&!error)return "上下：切换  |  确认：刷新";
     if(app==App::FlightRadar&&!error)return "上下：选择航迹  |  确认：扫描";
     if(app==App::Attractions&&!error)return "上下：选择  |  确认：打卡/打开卡片  |  长按上/下：切页";
+    if(app==App::Fishing&&!error)return "上下：选择  |  确认：抛竿/看鱼  |  长按上/下：切页  |  返回：退回";
     if(app==App::Hacker&&!error)return "上下：切换  |  确认：刷新";
     // alt: the 预警 tab with warnings, where Confirm opens each one's text.
     if(app==App::Forecast&&!error)return alt?"上下：切换  |  确认：原文":"上下：切换  |  确认：刷新";

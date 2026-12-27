@@ -289,22 +289,40 @@ void soundRun(void*) {
 // kind: a NoiseGen sound, kRing for the alarm, kQuiet to fade out and end. chimeStart: the task plays 健康记录's
 // reminder chime once (1 kHz then 2 kHz, 0.6 s) and ends.
 constexpr uint8_t kRing = 100, kChime = 101, kQuiet = 255;
-std::atomic<uint8_t> noiseKind{kQuiet}; std::atomic<bool> noiseRunning{}, chimeStart{}, chiming{};
+std::atomic<uint8_t> noiseKind{kQuiet}, chimeKindGlobal{}; std::atomic<bool> noiseRunning{}, chimeStart{}, chiming{};
+// 提示音音色 (Runtime::Model::chimeKind): 0=健康提醒(原样 1kHz→2kHz), 1=上钩(欢快上行), 2=防护告警(急促三连)。
+// 每段 {正弦表步进, 采样数, 段后静音采样数}; 步进 s → 频率 16000*s/16 = 1000*s Hz; 采样数 160 = 10 ms。
+struct ToneSeg { uint8_t step; uint16_t len; uint16_t gap; };
+static constexpr ToneSeg kChimeTones[3][3]{
+    {{1,3200,800},{2,5600,0},{0,0,0}},        // 0 健康: 1kHz 200ms → 2kHz 350ms（保持原音色）
+    {{1,1200,250},{3,2000,0},{0,0,0}},        // 1 上钩: 1kHz 75ms → 3kHz 125ms，短促欢快叮咚
+    {{2,800,350},{2,800,350},{2,800,0}},      // 2 告警: 2kHz 50ms ×3 急促三连
+};
 void noiseRun(void*) {
     NoiseGen noise; AlarmTone ring; int16_t block[160]; uint8_t playing = chimeStart.exchange(false) ? kChime : noiseKind.load(); bool loud = false; unsigned failures = 0, chimed = 0;
     chiming = playing == kChime;
     if (board::audioOpen(false)) {
         if (playing == kChime) board::outputVolume(std::max(board::volume(), 60u));
         else noise.start();
-        while (playing == kChime && chimed < 9600) {
+        if (playing == kChime) {
             static constexpr int16_t sine[16]{0, 12539, 23170, 30273, 32767, 30273, 23170, 12539, 0, -12539, -23170, -30273, -32767, -30273, -23170, -12539};
-            for (unsigned i = 0; i < 160; ++i, ++chimed) {
-                const bool first = chimed < 3200, second = chimed >= 4000;  // 200 ms, a 50 ms gap, 350 ms
-                const unsigned into = first ? chimed : chimed - 4000, length = first ? 3200 : 5600;
-                const int32_t level = (first || second) ? 11000 * int32_t(length - into) / int32_t(length) : 0;
-                block[i] = static_cast<int16_t>(sine[(first ? chimed : chimed * 2) % 16] * level >> 15);
+            const uint8_t kind = chimeKindGlobal.load();
+            const ToneSeg* segs = kChimeTones[kind < 3 ? kind : 0];
+            unsigned total = 0; for (unsigned k = 0; k < 3; ++k) total += segs[k].len + segs[k].gap;
+            while (playing == kChime && chimed < total) {
+                for (unsigned i = 0; i < 160 && chimed < total; ++i, ++chimed) {
+                    unsigned pos = chimed; int step = 0; int32_t level = 0;
+                    for (unsigned k = 0; k < 3; ++k) {
+                        const ToneSeg& s = segs[k];
+                        if (s.len && pos < s.len) { step = s.step; level = 11000 * int32_t(s.len - pos) / int32_t(s.len); break; }
+                        pos -= s.len;
+                        if (pos < s.gap) break;  // 静音间隙
+                        pos -= s.gap;
+                    }
+                    block[i] = step ? static_cast<int16_t>(sine[(chimed * unsigned(step)) % 16] * level >> 15) : 0;
+                }
+                if (!board::speaker(block, 160, NoiseGen::kRate, 1) && ++failures > 100) break;
             }
-            if (!board::speaker(block, 160, NoiseGen::kRate, 1) && ++failures > 100) break;
         }
         while (playing != kChime) {
             const uint8_t want = noiseKind;
@@ -773,6 +791,7 @@ bool noiseTick(Runtime& runtime, bool codecFree) {
     static uint8_t chimes = m.healthChimes;
     if (m.healthChimes != chimes) {
         chimes = m.healthChimes;
+        chimeKindGlobal = m.chimeKind;  // 把本次触发的音色传给 noiseRun
         const bool quiet = want == kQuiet && !noiseRunning && codecFree && !profile(active).audio && !(m.wakeWord && (active == App::Home || active == App::Menu));
         if (quiet) {
             chimeStart = noiseRunning = true;

@@ -11,6 +11,7 @@
 #include "typhoon.hpp"
 #include "flight_radar.hpp"
 #include "attractions.hpp"
+#include "fishing.hpp"
 #include "alarm.hpp"
 #include "calc.hpp"
 #include "macro.hpp"
@@ -27,7 +28,7 @@ enum class Key : uint8_t { Up, Down, Confirm, Back, OpenSettings };
 enum class Power : uint8_t { Awake, ScreenOff, DeepSleepIntent };
 enum class LivePhase : uint8_t { Loading, Ready, Error };
 enum class HomeScreen : uint8_t { Weather, Card, Photo, Count };
-enum class SlideKey : uint8_t { Previous, Next, Start, Black, End };
+enum class SlideKey : uint8_t { Previous, Next, Start, Black, End, Lock, Unlock };
 struct Profile { const char* id; const char* title; uint32_t workspace; bool audio; bool ble; const char* label{}; };
 const Profile& profile(App app);
 // Name under the menu icon: at most four characters.
@@ -194,6 +195,7 @@ struct Model {
         TrainView train;    // 高铁查询
         flight::View flights;  // 飞行雷达
         attractions::View attractions;  // 景点卡牌: nearby / search POIs and my cards
+        fishing::View fishingView;      // 赛博钓鱼: 鱼塘/附近/海域/科普
         // 语音计算器: the sums worked out on this visit, newest first (calcCount of them).
         std::array<calc::Row,8> calc;
         // 中英翻译: what was said and its translation (toEnglish: Chinese was said), by engine 1 腾讯翻译君 / 2 MyMemory
@@ -267,6 +269,8 @@ struct Model {
     // 纪念卡全屏显示时任意键只关闭卡片：Runtime::key 置位后 LiveServices::action 吞掉本次按键，
     // 避免确认键在关闭卡片的同时又触发打卡/打开卡（两条按键路径先后执行）。
     bool cardPhotoDismissed{};
+    // 赛博钓鱼: 按键把操作名写进 fishingOperation 并递增 fishingWant，LiveServices 据此发一次请求。
+    uint32_t fishingWant{};char fishingOperation[40]{};
     // 黑鸽/小智: Hermes wants to run a computer command. Confirm allows it, Down cancels.
     bool approvalAsk{};
     bool listening() const { return !strcmp(liveValue,"rec"); }
@@ -315,6 +319,9 @@ struct Model {
     static constexpr unsigned kHealthRows=6;
     HealthPrefs healthPrefs;uint8_t healthView{},healthRow{},healthIndex{},healthTop{},healthSetRow{};bool healthArmed{};
     uint32_t waterDueAt{};uint8_t healthChimes{};
+    // 提示音音色: 0=健康提醒(默认 1kHz→2kHz 慢双音), 1=上钩(叮咚上行短促), 2=防护告警(急促三连音)。
+    // 与 healthChimes 计数器配对: 计数器 ++ 触发一次 chime，本字段决定播哪种音色。
+    uint8_t chimeKind{};
     unsigned healthKinds(HealthKind* out) const {unsigned n=0;for(unsigned k=0;k<kHealthKinds;++k)if((k!=unsigned(HealthKind::Period)&&k!=unsigned(HealthKind::Intimacy))||healthPrefs.period)out[n++]=HealthKind(k);return n;}
     // The kind on show (the overview's row, or the one opened); Count on the 设置 row.
     HealthKind healthKind() const {HealthKind kinds[kHealthKinds];const unsigned n=healthKinds(kinds);return healthRow<n?kinds[healthRow]:HealthKind::Count;}
@@ -462,7 +469,7 @@ public:
     void radioStations(uint64_t now);  // 收音机 long Up: 选台  // 播客 player: long Up opens 选期
     // 对讲机: a call came in on another page; it opens 对讲机 at once (the page ends whatever it was doing).
     void walkieCall(uint64_t now);
-    // A key on the PPT page (long Up / long Down: black screen / end show).
+    // A key on the PPT or 一键锁屏 page (long Up / long Down: black screen / end show; Confirm on 一键锁屏: Lock, hold Confirm: Unlock).
     void slideKey(SlideKey key, uint64_t now);
     // Labels changed on the computer: reload them, keeping the shown label in range.
     void reloadStatus();

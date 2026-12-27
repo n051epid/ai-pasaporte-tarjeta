@@ -8,6 +8,7 @@
 #include "voice_add.hpp"
 #include "card_photo.hpp"
 #endif
+#include "fishing_client.hpp"  // 钓鱼等待恢复判定 shouldStartWait()/planWait()（模拟器也用）
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -55,6 +56,90 @@ template<size_t N> void copy(char (&to)[N],const char* from) {
     // Truncate at a UTF-8 boundary, never halfway through a Chinese character.
     while (count && (static_cast<unsigned char>(from[count])&0xc0)==0x80) --count;
     memcpy(to,from,count); to[count]=0;
+}
+// 赛博钓鱼: NativeServices 只发当前 tab 需要的列表，这里把它并回固件侧 View。
+void applyFishing(const cJSON* o,Model& m){
+    if(!cJSON_IsObject(o))return;
+    auto& v=m.page.fishingView;
+    copy(v.device_id,string(o,"d"));
+    const auto byte=[&](const char* k,double hi){return uint8_t(std::clamp(number(o,k,0),0.0,hi));};
+    v.energy=byte("e",255);v.energy_max=byte("em",255);v.tickets=byte("t",255);v.casts_to_lucky=byte("cl",255);
+    static uint8_t lastAlerts{};  // 单设备单钓手：未读数变多说明有新告警，响一次提示音。
+    v.alerts_unread=byte("au",255);
+    copy(v.last_actor,string(o,"aa"));copy(v.last_alert_hm,string(o,"ah"));
+    v.last_alert_blocked=cJSON_IsTrue(field(o,"ab"));
+    if(v.alerts_unread>lastAlerts){m.chimeKind=2;++m.healthChimes;}  // 防护告警: 急促三连音
+    lastAlerts=v.alerts_unread;
+    // 上钩逃离：后端结算文案透传；kind=1 的上钩音已由 tick 到点时播过，
+    // 只有 kind=2（久未收竿鱼跑了）是新消息，用告警三连音提醒；按 id 去重防重复响铃。
+    static uint32_t lastHookNotice{};
+    v.hook_notice_kind=byte("hk",0);
+    if(v.hook_notice_kind){
+        v.hook_notice_id=uint32_t(std::clamp(number(o,"hi",0),0.0,4294967295.0));
+        copy(v.hook_notice,string(o,"ht"));
+        if(v.hook_notice_kind==2&&v.hook_notice_id!=lastHookNotice){m.chimeKind=2;++m.healthChimes;}
+        lastHookNotice=v.hook_notice_id;
+    }else{v.hook_notice_id=0;v.hook_notice[0]=0;}
+    const auto textAt=[](const cJSON* a,int i){const char* s=cJSON_GetStringValue(cJSON_GetArrayItem(a,i));return s?s:"";};
+    const auto numAt=[](const cJSON* a,int i,double hi){const auto* x=cJSON_GetArrayItem(a,i);return cJSON_IsNumber(x)?std::clamp(x->valuedouble,0.0,hi):0.0;};
+    const auto science=[&](const cJSON* s,fishing::ScienceCard& card){
+        if(!cJSON_IsObject(s))return;
+        copy(card.class_name,string(s,"cn"));copy(card.order_name,string(s,"or"));copy(card.family_name,string(s,"fa"));
+        copy(card.scientific_name,string(s,"sn"));copy(card.distribution,string(s,"di"));
+        card.depth_min=uint16_t(std::clamp(number(s,"d0",0),0.0,65535.0));
+        card.depth_max=uint16_t(std::clamp(number(s,"d1",0),0.0,65535.0));
+        copy(card.depth_band,string(s,"db"));copy(card.diet,string(s,"fo"));
+        copy(card.identification,string(s,"id"));copy(card.thumb_path,string(s,"th"));
+    };
+    const cJSON* item;
+    if(cJSON_IsArray(field(o,"f"))){
+        v.fish_count=0;cJSON_ArrayForEach(item,field(o,"f"))if(v.fish_count<fishing::kMaxFish){
+            auto& r=v.fish[v.fish_count++];r.id=uint32_t(numAt(item,0,4294967295.0));copy(r.species,textAt(item,1));
+            copy(r.rarity,textAt(item,2));copy(r.place,textAt(item,3));
+        }
+        v.fish_index=byte("fi",v.fish_count?v.fish_count-1:0);if(v.fish_index>=v.fish_count)v.fish_index=0;
+    }
+    if(cJSON_IsArray(field(o,"p"))){
+        v.pond_count=0;cJSON_ArrayForEach(item,field(o,"p"))if(v.pond_count<fishing::kMaxPonds){
+            auto& r=v.ponds[v.pond_count++];copy(r.mac,textAt(item,0));copy(r.nickname,textAt(item,1));
+            r.dist_m=uint32_t(numAt(item,2,4294967295.0));r.fish_count=uint8_t(numAt(item,3,255));
+        }
+        v.pond_index=byte("pi",v.pond_count?v.pond_count-1:0);if(v.pond_index>=v.pond_count)v.pond_index=0;
+    }
+    if(cJSON_IsArray(field(o,"b"))){
+        copy(v.area_name,string(o,"an"));copy(v.sea_name,string(o,"as"));v.area_km=uint32_t(std::clamp(number(o,"ak",0),0.0,4294967295.0));
+        v.band_count=0;cJSON_ArrayForEach(item,field(o,"b"))if(v.band_count<fishing::kMaxBands){
+            auto& r=v.bands[v.band_count++];copy(r.name,textAt(item,0));r.fish_count=0;
+            const cJSON* f;cJSON_ArrayForEach(f,cJSON_GetArrayItem(item,1))if(r.fish_count<fishing::kMaxBandFish){
+                auto& row=r.fish[r.fish_count++];copy(row.name,textAt(f,0));copy(row.rarity,textAt(f,1));
+            }
+        }
+        v.band_index=byte("bi",v.band_count?v.band_count-1:0);if(v.band_index>=v.band_count)v.band_index=0;
+    }
+    science(field(o,"s"),v.science);
+    if(cJSON_IsObject(field(o,"c"))){
+        const auto* c=field(o,"c");auto& r=v.last_cast;v.has_cast=true;
+        copy(r.result,string(c,"r"));copy(r.radius_tier,string(c,"rt"));r.energy_left=uint8_t(std::clamp(number(c,"el",0),0.0,255.0));
+        const auto msAt=[&](const char* k){return uint32_t(std::clamp(number(c,k,0),0.0,1800000.0));};
+        const uint32_t cast_wait=msAt("w");   // 只有 /cast 响应 >0
+        const uint32_t wt=msAt("wt");         // /me pending_cast 的总等待
+        const uint32_t resume=msAt("rw");     // /me 算出的剩余等待
+        r.was_lucky=cJSON_IsTrue(field(c,"l"));copy(r.species,string(c,"sp"));copy(r.rarity,string(c,"rr"));copy(r.place,string(c,"pl"));
+        science(field(c,"s"),r.science);
+        // 启动"静待咬钩"倒计时的两种来源：
+        //   w>0  = 本次新抛竿响应（cast），用完整 wait_ms；
+        //   rw>0 = /me 的 pending_cast 恢复（切 app/重启回来），用服务端算好的剩余毫秒。
+        // 恢复态必须同时把 wt（总时长）写回 r.wait_ms，UI 才能算出"已等 mm:ss"；
+        // 否则 total 退化成 1ms，屏幕永远停在 00:00。
+        // rw 只在等待尚未启动时生效；native 也只对 /me 发 rw，切 tab 的残留值不会冲乱 deadline。
+        const fishing_client::WaitPlan plan=fishing_client::planWait(cast_wait,wt,resume,v.cast_waiting);
+        r.wait_ms=plan.total_ms;
+        if(plan.start){
+            v.wait_left_ms=plan.remaining_ms;
+            v.wait_deadline_us=uint64_t(esp_timer_get_time())+uint64_t(plan.remaining_ms)*1000;
+            v.cast_waiting=true;
+        }
+    }
 }
 struct LegacyTodo {char title[80]{};bool done{};};
 struct LegacyFocusRecord {uint32_t version{1};uint64_t remaining{1500};uint8_t count{};std::array<LegacyTodo,16> todos{};};
@@ -256,6 +341,7 @@ void LiveServices::request(const char* operation) {
     // 景点页每次请求（含长按切 tab 的 nearby/me）都重置加载起点，
     // 让下面的景点页超时兜底从本次请求算起，不被上一次的旧时间戳误触发。
     if(runtime_.active()==App::Attractions)loadingAt_=esp_timer_get_time()/1000000;
+    if(runtime_.active()==App::Fishing)loadingAt_=esp_timer_get_time()/1000000;
     const bool voice=!strcmp(operation,"speak")||!strcmp(operation,"locate");
     if(voice)voiceJob_=pending_;
 #ifdef PASSPORT_DEVICE
@@ -541,6 +627,7 @@ bool LiveServices::tick(uint64_t now) {
 #endif
         copy(model.liveValue,"--"); copy(model.liveState,"连接中"); for(auto& line:model.liveLines) line[0]=0;
         model.mediaCount=0;model.mediaPlaying=false;model.podcastCount=0;newsAsked_=0;newsItemAsked_=-1;dailyAsked_=wordAsked_=podcastAsked_=-1;quizAsked_=false;stockAsked_[0]=macroAsked_[0]=0;warnAsked_=0;typhoonAsked_=hotAsked_=-1;trainAsked_[0]=0;trainPickAsked_=-1;
+        fishingWant_=model.fishingWant;  // 进页的 enter 已会拉 /me，不重复请求
 #ifdef PASSPORT_DEVICE
         if(active==App::Settings)native_->cityName(model.cityName,sizeof(model.cityName));
 #endif
@@ -901,6 +988,7 @@ bool LiveServices::tick(uint64_t now) {
                 if(v.tab==attractions::Tab::Nearby&&v.poi_index>=v.poi_count)v.poi_index=0;
                 if(v.tab==attractions::Tab::Cards&&v.card_index>=v.card_count)v.card_index=0;
             }
+            if(active==App::Fishing)applyFishing(field(json,"fishing"),model);
             if(active==App::Hacker&&cJSON_IsArray(field(json,"stories"))){
                 auto& m=model;m.storyCount=0;const cJSON* item;
                 cJSON_ArrayForEach(item,field(json,"stories")){
@@ -1036,6 +1124,9 @@ bool LiveServices::tick(uint64_t now) {
     if(active==App::Attractions&&model.live&&model.livePhase==LivePhase::Loading&&loadingAt_&&now>loadingAt_+25){
         model.livePhase=LivePhase::Error;copy(model.liveState,"景点服务响应超时，请重试");pending_=0;dirty=true;
     }
+    if(active==App::Fishing&&model.live&&model.livePhase==LivePhase::Loading&&loadingAt_&&now>loadingAt_+30){
+        model.livePhase=LivePhase::Error;copy(model.liveState,"钓鱼服务响应超时，请重试");pending_=0;dirty=true;
+    }
     hostWasMissing_=hostMissing;
 #ifdef PASSPORT_DEVICE
     // 每次联网（WiFi / USB PPP link-up）后用出口 IP 静默刷新所在城市与经纬度；受 ip_location 开关控制。
@@ -1049,6 +1140,11 @@ bool LiveServices::tick(uint64_t now) {
     }
 #endif
     previousNetwork_=networkReady_;
+    // 赛博钓鱼: 按键只改 Model 里的操作名和序号；这里合并连续按键，每个序号只发一次。
+    if(active==App::Fishing&&model.fishingWant!=fishingWant_&&!pending_){
+        fishingWant_=model.fishingWant;char operation[40];copy(operation,*model.fishingOperation?model.fishingOperation:"me");
+        request(operation);dirty=true;
+    }
     if(active==App::Daily&&model.dailyWant!=model.dailyBack&&model.dailyWant!=dailyAsked_&&!pending_){
         dailyAsked_=model.dailyWant;char operation[12];snprintf(operation,sizeof(operation),"day:%u",model.dailyWant);request(operation);dirty=true;}
     // 播客: the device plays the program the page shows, or shows its list.

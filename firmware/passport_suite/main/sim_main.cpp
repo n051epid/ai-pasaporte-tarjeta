@@ -117,7 +117,7 @@ void domainTests(Runtime& runtime) {
     puts("CASE_PASS foreground_only_timer_pause_notifications");
 }
 void settingsTests(Runtime& runtime){
-    CHECK(kFunctions.size()==51&&kFunctions.back()==App::Settings&&kFunctions[0]==App::Chat);
+    CHECK(kFunctions.size()==53&&kFunctions.back()==App::Settings&&kFunctions[0]==App::Chat);
     // Physical long-confirm emits Back: each step must follow the hierarchy.
     for(auto app:kFunctions){
         CHECK(runtime.switchTo(app)==Result::Ok);runtime.model.settingsPage=SettingsPage::List;
@@ -1380,7 +1380,23 @@ void slidesTests(Runtime& runtime){
     uiRender(runtime);uiCapture("slides_ready");
     m.slidesReady=m.bleConnected=m.bleEncrypted=m.slidesPressed=false;
     CHECK(runtime.switchTo(App::Home)==Result::Ok);
-    puts("CASE_PASS slides_keys_talk_timer_and_menu_return");
+    // 一键锁屏: Up sends Win+L then Ctrl+Cmd+Q; Confirm/Down do nothing; long Confirm (Back) returns to the menu.
+    CHECK(runtime.switchTo(App::PassLkr)==Result::Ok&&!m.slidesPressed);
+    runtime.key(Key::Confirm,104);CHECK(!m.slidesPressed);
+    runtime.key(Key::Up,105);CHECK(m.slidesPressed&&m.slidesLast==SlideKey::Lock);
+    runtime.key(Key::Down,106);CHECK(m.slidesLast==SlideKey::Lock);
+    runtime.key(Key::Back,107);CHECK(runtime.active()==App::Menu);
+    runtime.slideKey(SlideKey::Lock,108);CHECK(m.slidesLast==SlideKey::Lock);  // ignored off the page
+    CHECK(runtime.switchTo(App::PassLkr)==Result::Ok&&!m.slidesPressed);
+    runtime.longKey(false,108);CHECK(runtime.active()==App::PassLkr);  // long Down is Unlock on device; long Confirm returns below
+    runtime.key(Key::Back,109);CHECK(runtime.active()==App::Menu);
+    CHECK(runtime.switchTo(App::PassLkr)==Result::Ok);
+    runtime.slideKey(SlideKey::Unlock,110);CHECK(m.slidesPressed&&m.slidesLast==SlideKey::Unlock);
+    m.slidesReady=m.bleConnected=m.bleEncrypted=true;m.slidesLast=SlideKey::Lock;m.slidesPressed=true;
+    uiRender(runtime);uiCapture("pass_lkr_ready");
+    m.slidesReady=m.bleConnected=m.bleEncrypted=m.slidesPressed=false;
+    CHECK(runtime.switchTo(App::Home)==Result::Ok);
+    puts("CASE_PASS slides_keys_talk_timer_and_menu_return pass_lkr_lock_key");
 }
 void bleTests(Runtime& runtime) {
     CHECK(runtime.switchTo(App::Settings) == Result::Ok);
@@ -1864,7 +1880,23 @@ extern "C" void app_main() {
     domainTests(runtime);
     settingsTests(runtime);
     powerTests(runtime);
-    slidesTests(runtime);alertTests(runtime);statusTests(runtime);wheelTests(runtime);translateTests(runtime);guardTests(runtime);todoTests(runtime);ledgerTests(runtime);healthTests(runtime);trainTests(runtime);calcTests(runtime);scoreTests(runtime);feishuTests(runtime);walkieTests(runtime);voiceCommandTests(runtime);voiceAddTests(runtime);toolPagesTests(runtime);
+    slidesTests(runtime);alertTests(runtime);statusTests(runtime);wheelTests(runtime);translateTests(runtime);guardTests(runtime);todoTests(runtime);ledgerTests(runtime);healthTests(runtime);trainTests(runtime);calcTests(runtime);scoreTests(runtime);feishuTests(runtime);walkieTests(runtime);voiceCommandTests(runtime);voiceAddTests(runtime);    toolPagesTests(runtime);
+    // 赛博钓鱼 · 我的水族箱: 填几条测试鱼，切到鱼塘页渲染并捕获整屏动画帧。
+    {
+        CHECK(runtime.switchTo(App::Fishing)==Result::Ok);
+        auto& fv=runtime.model.page.fishingView;
+        fv.tab=fishing::Tab::Pond; fv.cast_waiting=false;
+        strcpy(fv.device_id,"AABBCCDDEE01");fv.energy=3;fv.energy_max=6;fv.tickets=2;fv.casts_to_lucky=4;
+        const char* species[]{"带鱼","小黄鱼","海鲈","金鱼","三文鱼","石斑"};
+        const char* rarity[]{"common","rare","epic","legend","rare","common"};
+        const char* place[]{"舟山渔场","东海","近海","同事的鱼塘","远海","南海"};
+        fv.fish_count=6;fv.fish_index=2;
+        for(unsigned i=0;i<fv.fish_count;++i){fishing::setField(fv.fish[i].species,species[i]);
+            fishing::setField(fv.fish[i].rarity,rarity[i]);fishing::setField(fv.fish[i].place,place[i]);fv.fish[i].id=i+1;}
+        uiRender(runtime);uiCapture("fishing_tank");
+        fv.fish_count=0;fv.fish_index=0;uiRender(runtime);uiCapture("fishing_tank_empty");
+        CHECK(runtime.switchTo(App::Home)==Result::Ok);
+    }
     bleTests(runtime);
     identityUploadTests(runtime);
     failureTests(runtime);

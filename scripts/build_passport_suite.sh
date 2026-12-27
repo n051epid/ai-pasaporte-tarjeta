@@ -19,6 +19,17 @@ export IDF_COMPONENT_CHECK_NEW_VERSION=0 IDF_COMPONENT_MANAGER=0
 [[ -n "${IDF_PATH:-}" ]] || { echo "ESP-IDF 6.1 not found: source its export.sh first" >&2; exit 1; }
 [[ -d "$ROOT/deps/lvgl__lvgl" ]] || bash "$ROOT/scripts/fetch_deps.sh"
 
+# Keep public feature-count copy (web meta.json / index.html) in sync with the
+# firmware's single source of truth apps.hpp. The backend lives one level up;
+# skip if this checkout has no backend (standalone firmware build).
+SYNC_COUNTS="$ROOT/../aipassport-backend/scripts/sync_feature_counts.py"
+if [[ -f "$SYNC_COUNTS" ]]; then
+  # Best-effort only: a website-copy problem must never block the firmware build.
+  python3 "$SYNC_COUNTS" --root "$ROOT/.." || echo "Warning: feature-count sync failed; continuing firmware build."
+else
+  echo "Note: feature-count sync script not found ($SYNC_COUNTS); skipping — standalone firmware build."
+fi
+
 if [[ "${1:-}" == connectivity || "${1:-}" == device ]]; then
   HELPER="$ROOT/experiments/passport-connectivity-tools/bin/passport-dictation"
   mkdir -p "${HELPER%/*}"
@@ -39,6 +50,20 @@ if "$FONT_PYTHON" -c "import PIL" 2>/dev/null; then "$FONT_PYTHON" "$ROOT/script
 # SIM_ENGLISH=1: the simulator in English, built apart in build-en (scripts/test_passport_menu_sim.py --english).
 BUILD_DIR="${PASSPORT_BUILD_DIR:-build}";BUILD_ARGS=(-B "$BUILD_DIR")
 if [[ "${SIM_ENGLISH:-}" == 1 ]]; then BUILD_DIR=build-en;BUILD_ARGS=(-B build-en -DPASSPORT_SIM_ENGLISH=1); fi
+# Repo may have been moved since the last build; CMakeCache then holds the old
+# absolute project path and idf.py refuses to build. Detect and auto-recover by
+# moving the stale build aside (kept as *.oldpath-*, never deleted).
+CACHE_FILE="$BUILD_DIR/CMakeCache.txt"
+if [[ -f "$CACHE_FILE" ]]; then
+  CACHED_HOME="$(sed -n 's/^CMAKE_HOME_DIRECTORY:INTERNAL=//p' "$CACHE_FILE" | head -1)"
+  CURRENT_HOME="$(pwd -P)"
+  if [[ -n "$CACHED_HOME" && "$CACHED_HOME" != "$CURRENT_HOME" ]]; then
+    STAMP="$(date +%Y%m%d_%H%M%S)"
+    echo "Project path changed: cached=$CACHED_HOME current=$CURRENT_HOME"
+    echo "Moving stale build '$BUILD_DIR' -> '${BUILD_DIR}.oldpath-$STAMP'"
+    mv "$BUILD_DIR" "${BUILD_DIR}.oldpath-$STAMP"
+  fi
+fi
 # PASSPORT_APP_SET picks the compile-time app catalogue (two options):
 #   full / all     every app (default)
 #   custom        per-app on/off from PASSPORT_APPS_FILE (default config/apps/custom.txt)

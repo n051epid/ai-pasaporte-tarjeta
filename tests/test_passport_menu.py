@@ -1,6 +1,7 @@
 """Exercise the firmware layout and its shared browser wire format, without an ESP32."""
 import base64
 import json
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -73,18 +74,22 @@ int main(){
                 subprocess.run(cmd, check=True)
                 return subprocess.run([str(folder/'probe')], check=True, capture_output=True, text=True).stdout.strip().split()
 
-        # default (no -D) = full catalogue, 51 menu apps
+        # default (no -D) = full catalogue; the count comes from apps.hpp, never hardcoded
+        apps_src = (ROOT/'firmware/passport_suite/main/apps.hpp').read_text(encoding='utf-8')
+        full_count = len(re.findall(r'App::(\w+)', re.search(r'kAllFunctions\s*\{(.*?)\};', apps_src, re.S).group(1)))
         full = run(None)
-        self.assertEqual(full[0], '51'); self.assertEqual(full[1], '51')
+        self.assertEqual(full[0], str(full_count)); self.assertEqual(full[1], str(full_count))
         self.assertEqual(full[2:], ['1', '1', '1'])
 
-        # custom from the shipped config: 16 menu apps (15 listed + always-on 系统设置);
-        # 景点 and 电子书/背单词 in, 黑鸽语音 out.
+        # custom from the shipped config: the enabled rows plus always-on 系统设置, read from the config.
+        custom_text = (ROOT/'config/apps/custom.txt').read_text(encoding='utf-8')
+        custom_on = {line.split('#', 1)[0].strip().partition('=')[0].strip()
+                     for line in custom_text.splitlines() if '=on' in line.split('#', 1)[0]}
         custom_shipped = subprocess.run([sys.executable, str(ROOT/'scripts/passport_app_config.py'), 'resolve', 'custom',
                                          str(ROOT/'config/apps/custom.txt')],
                                         check=True, capture_output=True, text=True).stdout.split()[0]
         installed = run(custom_shipped)
-        self.assertEqual(installed[0], '16')
+        self.assertEqual(installed[0], str(len(custom_on | {'Settings'})))
         self.assertEqual(installed[2:], ['1', '1', '0'])
 
         # removed presets must be rejected
@@ -117,7 +122,7 @@ using namespace passport;
 int main(int argc,char** argv){
     assert(argc==2);auto d=defaultMenuLayout();assert(d.valid());
     std::ofstream file(argv[1],std::ios::binary);file.write(reinterpret_cast<char*>(&d),sizeof(d));file.close();
-    MenuView view;view.build(d);assert(view.count==kFunctions.size()&&view.pages==6);
+    MenuView view;view.build(d);assert(view.count==kFunctions.size()&&view.pages==d.pageCount&&view.pages<=8);
     for(auto app:kFunctions)d.show(app,app==App::Settings);
     view.build(d);assert(d.valid()&&view.count==1&&view.pages==1&&kFunctions[view.items[0]]==App::Settings);
     auto bad=d;bad.show(App::Settings,false);assert(!bad.valid());bad=d;bad.order[0][0]=0;assert(!bad.valid());

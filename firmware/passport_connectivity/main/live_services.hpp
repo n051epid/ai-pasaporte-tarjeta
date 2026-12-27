@@ -60,6 +60,7 @@ class LiveServices {
     struct{App page{App::Count};unsigned index{};char label[100]{};} dropAsk_;  // 小智 MCP: a delete awaiting a long Down
     bool itemLine(App page,unsigned n,char* out,size_t size);
     uint32_t voiceJob_{};   // a phrase being spoken on 汇率, 自选股 or 所在城市 (its request): timed refreshes wait
+    uint32_t fishingWant_{};  // 赛博钓鱼: the last Model::fishingWant sent to the device
 #ifdef PASSPORT_DEVICE
     NativeServices* native_{};bool deferredAudio_{};
     QueueHandle_t nativeMessages_{};

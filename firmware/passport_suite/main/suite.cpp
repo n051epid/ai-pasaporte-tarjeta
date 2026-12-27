@@ -1,4 +1,5 @@
 #include "suite.hpp"
+#include "fishing_client.hpp"
 #include "card_photo.hpp"
 #include "radio_stations.hpp"
 #include "i18n.hpp"
@@ -76,6 +77,8 @@ constexpr Profile kProfiles[] = {
     {"black-dove", "黑鸽语音", 88 * 1024, true, false},
     {"flight-radar", "飞行雷达", 0, false, false, "飞行雷达"},
     {"attractions", "景点", 0, false, false, "景点"},
+    {"fishing", "上班摸鱼", 0, false, false, "钓鱼"},
+    {"pass-lkr", "一键锁屏", 0, false, false},
 };
 static_assert(std::size(kProfiles) == static_cast<unsigned>(App::Count));
 }
@@ -117,6 +120,29 @@ template <class Edit> bool editHealth(HealthBook& book, Edit edit) {
 template <size_t N> void cutCopy(char (&to)[N], const char* from) {
     size_t n = std::min(strlen(from), N - 1); while (n && (static_cast<unsigned char>(from[n]) & 0xc0) == 0x80) --n;
     memcpy(to, from, n); to[n] = 0;
+}
+// 赛博钓鱼: Runtime 的按键/长按映射到自包含状态机，再把请求交给 LiveServices（只发一次）。
+fishing_client::Key fishingKey(Key key, bool longPress) {
+    if (longPress) return key == Key::Up ? fishing_client::Key::LongUp : fishing_client::Key::LongDown;
+    switch (key) {
+        case Key::Up: return fishing_client::Key::Up;
+        case Key::Down: return fishing_client::Key::Down;
+        case Key::Confirm: return fishing_client::Key::Confirm;
+        case Key::Back: return fishing_client::Key::Back;
+        default: return fishing_client::Key::Back;
+    }
+}
+void fishingAsk(Model& m, const fishing_client::Action& a) {
+    if (!a.need_net) return;
+    switch (a.op) {
+        case fishing_client::Op::Nearby: strcpy(m.fishingOperation, "nearby"); break;
+        case fishing_client::Op::Cast: strcpy(m.fishingOperation, "cast"); break;
+        case fishing_client::Op::Pond: strcpy(m.fishingOperation, "pond"); break;
+        case fishing_client::Op::SeaNearest: strcpy(m.fishingOperation, "sea"); break;
+        case fishing_client::Op::Encyclopedia: snprintf(m.fishingOperation, sizeof(m.fishingOperation), "ency:%.32s", a.key); break;
+        default: strcpy(m.fishingOperation, "me"); break;
+    }
+    ++m.fishingWant;
 }
 // The home page's footer: today's next trip, its 检票口 when known.
 void trainNote(Model& m, const TrainTrips& trips, time_t now) {
@@ -486,6 +512,10 @@ bool Runtime::longKey(bool up, uint64_t now) {
         return true;
     }
     if (active_ == App::Wifi) { m.wifiTab = (m.wifiTab + (up ? 3 : 1)) % 4; m.wifiIndex = 0; return true; }
+    if (active_ == App::Fishing) {
+        fishingAsk(m, fishing_client::onKey(m.page.fishingView, fishingKey(up ? Key::Up : Key::Down, true)));
+        return true;
+    }
     if (active_ == App::Motion) { m.tools.motionAlarm = static_cast<uint8_t>((m.tools.alarm() + (up ? 1 : 2)) % 3); if (!SettingsStore::saveTools(m.tools)) strcpy(m.lastNotice, "保存失败"); return true; }
     // 白噪音: long Up/Down set the volume (main hands it to the codec); 闹钟: in an alarm's clock they move it an hour,
     // in the list a long Down asks to delete the picked alarm and a second one deletes it.
@@ -1479,6 +1509,7 @@ Result Runtime::switchTo(App target, bool failAlloc, bool failStart) {
     }
     // Each visit to the PPT page is a new talk: the timer starts at 00:00 and ends when the page closes.
     if (target == App::Slides) { model.slidesStarted = now_; model.slidesPressed = false; }
+    if (target == App::PassLkr) { model.slidesPressed = false; model.slidesFailed = false; model.lastNotice[0] = 0; }
     // Like the cloud session, the chat record starts empty on every visit.
     if (target == App::Alert) model.alertChanged = now_;
     if (target == App::Status) reloadStatus();
@@ -1529,6 +1560,11 @@ Result Runtime::switchTo(App target, bool failAlloc, bool failStart) {
     if (target == App::Quake) model.quakeIndex = 0;
     if (target == App::FlightRadar) { model.flightIndex = 0; model.page.flights = {}; }
     if (target == App::Attractions) { model.page.attractions = {}; }
+    if (target == App::Fishing) {
+        model.page.fishingView = {};
+        ++model.fishingWant;
+        strcpy(model.fishingOperation, "me");
+    }
     // AI 控制器 opens on the first row, or comes back to the conversations 语音输入 was opened from.
     if (target == App::Codex && !model.aiDictation) {  // aiDictation: only ever set on 语音输入
     model.quotaPage = 0; model.aiLevel = 0; }
@@ -1567,6 +1603,27 @@ void Runtime::key(Key key, uint64_t now) {
     tick(now);
     lastInput_ = now;screenOff_ = false; model.confirmTaken = false;
     if(active_==App::Settings){settingsKey(key);return;}
+    // 赛博钓鱼: 返回先把 科普/海域/附近 逐层退回鱼塘；在鱼塘才回菜单。
+    // 等待态下用户最想退出（抛完竿去干别的），逐层退 tab 要按多次、像"退不出来"——
+    // 直接清掉本地等待态并退出 App；后端这竿照常结算（回来/下竿时 /me 会结算挂竿与提醒）。
+    if (key == Key::Back && active_ == App::Fishing) {
+        auto& v = model.page.fishingView;
+        if (v.cast_waiting) {
+            v.cast_waiting = false; v.wait_deadline_us = 0; v.wait_left_ms = 0;
+            switchTo(App::Menu);
+            return;
+        }
+        if (v.tab == fishing::Tab::Science || v.tab == fishing::Tab::Nearby) {
+            v.tab = fishing::Tab::Pond;
+            strcpy(model.fishingOperation, "pond"); ++model.fishingWant;
+            return;
+        }
+        if (v.tab == fishing::Tab::Sea) {
+            v.tab = fishing::Tab::Nearby;
+            strcpy(model.fishingOperation, "nearby"); ++model.fishingWant;
+            return;
+        }
+    }
     if (key == Key::Back) {
         // The podcast player goes back to its program list first.
         if (active_ == App::Podcast && model.podcastEpisodes) { model.podcastEpisodes = false; return; }
@@ -1621,6 +1678,8 @@ void Runtime::key(Key key, uint64_t now) {
     } else if (active_ == App::Slides) {
         if (key == Key::Up || key == Key::Down || key == Key::Confirm)
             slideKey(key == Key::Up ? SlideKey::Previous : key == Key::Down ? SlideKey::Next : SlideKey::Start, now);
+    } else if (active_ == App::PassLkr) {
+        if (key == Key::Up) slideKey(SlideKey::Lock, now);
     } else if (active_ == App::Status) {
         // Confirm speaks a new label (LiveServices); a long Up/Down switches 常亮 (longKey).
         auto& board = model.status;const unsigned count = model.statusCount();
@@ -1846,6 +1905,9 @@ void Runtime::key(Key key, uint64_t now) {
         const unsigned count = active_ == App::Quake ? m.quakeCount : active_ == App::Hacker ? m.storyCount : m.page.flights.count;
         auto& index = active_ == App::Quake ? m.quakeIndex : active_ == App::Hacker ? m.storyIndex : m.flightIndex;
         if (count && (key == Key::Up || key == Key::Down)) index = (index + (key == Key::Up ? count - 1 : 1)) % count;
+    } else if (active_ == App::Fishing) {
+        auto& v = model.page.fishingView;
+        fishingAsk(model, fishing_client::onKey(v, fishingKey(key, false)));
     } else if (active_ == App::Attractions) {
         auto& v = model.page.attractions;
         if (v.tab == attractions::Tab::Nearby) {
@@ -2106,7 +2168,7 @@ void Runtime::gradeWord(bool known, uint64_t now) {
     if (!SettingsStore::saveWords(model.words)) strcpy(model.lastNotice, "进度保存失败");
 }
 void Runtime::slideKey(SlideKey key, uint64_t now) {
-    if (active_ != App::Slides) return;
+    if (active_ != App::Slides && active_ != App::PassLkr) return;
     tick(now); lastInput_ = now;
     auto& m = model;
     m.slidesLast = key; m.slidesPressed = true; m.slidesFailed = false;
@@ -2250,6 +2312,26 @@ void Runtime::tick(uint64_t now) {
     if(active_==App::Focus&&!wasFinished&&model.focusFinished)lastInput_=now;
     auto& m = model;
     if (m.noisePlaying && m.noiseUntil && now >= m.noiseUntil) { m.noisePlaying = false; m.noiseUntil = 0; }
+    // 赛博钓鱼: 抛竿后"静待咬钩"倒计时。主循环 tick 远快于 1Hz（约 50Hz），
+    // 必须按 esp_timer 的真实时间算剩余，不能每次 tick 减 1000ms——那样 1.5s 会在几十毫秒内走完。
+    // 到点清等待态、揭示结果，并借 healthChimes 播一声提示音（设备端已有 chime 链路，无需新音频代码）。
+    if (active_ == App::Fishing && m.page.fishingView.cast_waiting) {
+        auto& fv = m.page.fishingView;
+        // 还没拿到服务器同步的截止时刻：保持等待态，UI 显示 --:--，不要误判为"到点上钩"。
+        if (fv.wait_deadline_us == 0) {
+            fv.wait_left_ms = 0;
+        } else {
+            const int64_t leftUs = int64_t(fv.wait_deadline_us) - esp_timer_get_time();
+            fv.wait_left_ms = leftUs > 0 ? uint32_t(std::min<int64_t>(leftUs / 1000, 1800000)) : 0;
+            if (fv.wait_left_ms == 0) {
+                fv.cast_waiting = false;  // 保留 wait_deadline_us 作为揭晓时刻，让 UI 再重绘几帧显示结果
+                m.chimeKind = 1; ++m.healthChimes;  // 上钩: 叮咚音色（设备端按 chimeKind 选音色）
+                // 咬钩时刻已到：自动拉一次 /me 让服务端结算挂竿（收竿 / 判定跑掉）并带回提醒。
+                // 用户中途切走则本 tick 不执行，回来进钓鱼页的 /me 同样会结算。
+                strcpy(m.fishingOperation, "me"); ++m.fishingWant;
+            }
+        }
+    }
     if (m.alarmRinging && now >= m.alarmRingAt + 180) m.alarmRinging = false;
     if (m.todoRinging && now >= m.todoRingAt + 180) endTodoRing(TodoRing::Stop);
     // 对讲机: a talk ends by itself after kWalkieTalk seconds; a page a call opened goes back once the call is over.
@@ -2272,7 +2354,7 @@ void Runtime::tick(uint64_t now) {
         const unsigned goal = kWaterGoals[m.healthPrefs.goal % 4]; const bool known = waterDay == healthDay(clock); const unsigned cups = known ? waterCups.load() : 0;
         if (clock - m.waterDueAt < 600 && cups < goal && !m.alarmRinging && !m.todoRinging) {
             if (known) snprintf(m.macNote, sizeof(m.macNote), "该喝水了 · 今天 %u/%u 杯", cups, goal); else strcpy(m.macNote, "该喝水了");
-            m.macAt = now + 12; ++m.healthChimes; lastInput_ = now; screenOff_ = false;
+            m.macAt = now + 12; m.chimeKind = 0; ++m.healthChimes; lastInput_ = now; screenOff_ = false;
         }
         m.waterDueAt = static_cast<uint32_t>(waterNext(m.healthPrefs, clock));
     }

@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <cstddef>
 namespace passport {
-enum class App : uint8_t { Home, Chat, Dictation, Codex, Focus, Monitor, Menu=7, RetiredOtp, Radio, Settings, Words, Slides, Alert, Status, Calendar, Countdown, Torch, Qr, News, Sonar, Rate, Stopwatch, History, Daily, Quake, Quiz, Hacker, Wifi, Sound, Motion, Podcast, Forecast, Noise, Alarm, Stock, Typhoon, Hot, Memo, Wheel, Translate, Guard, Todo, Ledger, Calc, Voice, Walkie, Macro, Score, Feishu, Book, Health, Train, BlackDove, FlightRadar, Attractions, Count };
+enum class App : uint8_t { Home, Chat, Dictation, Codex, Focus, Monitor, Menu=7, RetiredOtp, Radio, Settings, Words, Slides, Alert, Status, Calendar, Countdown, Torch, Qr, News, Sonar, Rate, Stopwatch, History, Daily, Quake, Quiz, Hacker, Wifi, Sound, Motion, Podcast, Forecast, Noise, Alarm, Stock, Typhoon, Hot, Memo, Wheel, Translate, Guard, Todo, Ledger, Calc, Voice, Walkie, Macro, Score, Feishu, Book, Health, Train, BlackDove, FlightRadar, Attractions, Fishing, PassLkr, Count };
 
 // 每个 App 的简短说明：它做什么、能做什么、大概怎么用。放在枚举旁边，改 App 时顺手维护，
 // 让读代码的人不必逐个烧录试机就知道每个功能。顺序与 App 枚举严格一致，static_assert 防漏防错位。
@@ -21,7 +21,7 @@ inline constexpr AppInfo kAppInfo[]{
     {"番茄钟","25 分钟专注计时，到点提醒","确认开始/暂停/重置，上下调时长",""},
     {"电脑状态","实时查看电脑的 CPU、内存、进程与网速","进入即显示，可切页看详情","电脑助手"},
     {"","协议保留位（编号 6），不可路由","无",""},
-    {"功能列表","六页共 48 项功能的主菜单，可自定义显示与排序","短按确认进菜单，上下选择，长按上下翻页，长按确认返回",""},
+    {"功能列表","六页功能的主菜单，可自定义显示与排序","短按确认进菜单，上下选择，长按上下翻页，长按确认返回",""},
     {"","已退役的一次性验证码功能（编号 8）","无",""},
     {"收音机","按所在城市播放的网络电台","确认播放/暂停，上下换台，长按上键选台（含跨省市）","联网"},
     {"系统设置","配网、城市、语言、亮度音量、唤醒对讲、菜单、联系开发者等","上下选择，确认进入/切换，长按确认返回",""},
@@ -70,6 +70,8 @@ inline constexpr AppInfo kAppInfo[]{
     {"黑鸽语音","自建后端的实时语音对话，支持设备审批","确认开始/结束说话；部署见 deploy/xiaozhi/README.md","联网"},
     {"飞行雷达","看附近飞机的实时位置与航班信息","进入即显示，上下切航班","联网"},
     {"景点","搜附近景点、语音找景区、打卡生成全屏纪念卡","长按上键搜附近，确认打卡/开卡，长按下键切「我的卡牌」","联网"},
+    {"上班摸鱼","按地理位置钓附近钓友的鱼，探索真实海域鱼类百科","长按上键搜附近鱼塘，确认抛竿，长按下键看海域图鉴","联网"},
+    {"一键锁屏","通过蓝牙键盘发送 Win+L / Ctrl+Cmd+Q 锁住电脑屏幕，长按下键入密码解锁","短按上锁屏，长按下解锁，长按确认返回；密码在网页配网设置",""},
 };
 static_assert(std::size(kAppInfo)==static_cast<unsigned>(App::Count),"kAppInfo 必须与 App 枚举一一对应");
 enum class SettingsPage : uint8_t { List, Wifi, Bluetooth, Brightness, Volume, Idle, Wake, City, Language, Contact };
@@ -111,13 +113,13 @@ constexpr bool appEnabled(App app) {
 
 // Menu order: themed pages of up to eight (< 9, fitting 3 x 3 grid with breathing room);
 // kAllFunctions is the canonical order; kFunctions is the installed subset, built at compile time.
-inline constexpr std::array<App,51> kAllFunctions{
+inline constexpr std::array<App,53> kAllFunctions{
     App::Chat,App::BlackDove,App::Memo,App::Dictation, App::Translate,App::Ledger,App::Calc, App::Todo,App::Walkie,
-    App::Codex,App::Feishu,App::Monitor, App::Guard,App::Slides,App::Status, App::Focus,App::Alarm,
+    App::Codex,App::Feishu,App::Monitor, App::Guard,App::Slides,App::PassLkr,App::Status, App::Focus,App::Alarm,
     App::Calendar,App::Countdown,App::Stopwatch, App::Forecast,App::Typhoon,App::Quake, App::FlightRadar,App::Train,App::History,
     App::Rate,App::Stock,App::Macro, App::News,App::Hot,App::Hacker, App::Quiz,App::Daily,
     App::Book,App::Words,App::Radio, App::Podcast,App::Noise,App::Sound, App::Sonar,App::Score,
-    App::Torch,App::Alert,App::Wheel, App::Motion,App::Wifi,App::Qr, App::Health,App::Attractions,App::Settings};
+    App::Torch,App::Alert,App::Wheel, App::Motion,App::Wifi,App::Qr, App::Health,App::Attractions,App::Fishing,App::Settings};
 struct EnabledApps { std::array<App,64> items{}; uint8_t count{}; };
 constexpr EnabledApps collectApps() {
     EnabledApps out{};
@@ -133,7 +135,7 @@ inline constexpr auto kFunctions=[]{
 inline constexpr const char* kMenuPages[]{"小智 · 语音","电脑 · 办公","时间 · 气象","财经 · 资讯","学习 · 影音","工具 · 设置"};
 // The canonical boundaries in kAllFunctions. Page names stay indexed by the canonical group,
 // so a standalone build can still leave the other five groups empty.
-inline constexpr unsigned kAllMenuStarts[]{0,9,17,26,34,42,51};
+inline constexpr unsigned kAllMenuStarts[]{0,9,18,27,35,43,53};
 constexpr std::array<unsigned,7> collectMenuStarts() {
     std::array<unsigned,7> out{};
     for(unsigned i=0;i<out.size();++i){
@@ -206,7 +208,7 @@ constexpr bool keepsListening(App app){return app==App::Memo||app==App::Translat
 // nothing reaches 小智语音's history or memory, opens a badge page or a Mac program.
 constexpr bool needsComputer(App app){return app==App::Dictation||app==App::Codex||app==App::Monitor||app==App::Guard||app==App::Feishu;}
 constexpr bool voiceChat(App app){return app==App::Chat||app==App::BlackDove;}
-constexpr bool needsInternet(App app){return app==App::Home||voiceChat(app)||app==App::Radio||app==App::Words||app==App::News||app==App::Rate||app==App::History||app==App::Daily||app==App::Quake||app==App::Quiz||app==App::Hacker||app==App::Podcast||app==App::Forecast||app==App::Stock||app==App::Macro||app==App::Typhoon||app==App::Hot||app==App::Memo||app==App::Translate||app==App::Voice||app==App::Train||app==App::FlightRadar||app==App::Attractions;}
+constexpr bool needsInternet(App app){return app==App::Home||voiceChat(app)||app==App::Radio||app==App::Words||app==App::News||app==App::Rate||app==App::History||app==App::Daily||app==App::Quake||app==App::Quiz||app==App::Hacker||app==App::Podcast||app==App::Forecast||app==App::Stock||app==App::Macro||app==App::Typhoon||app==App::Hot||app==App::Memo||app==App::Translate||app==App::Voice||app==App::Train||app==App::FlightRadar||app==App::Attractions||app==App::Fishing;}
 // 汇率: currencies offered on the phone setup page and by voice (ISO code, Chinese name).
 struct Currency { const char* code; const char* name; };
 inline constexpr Currency kCurrencies[]{{"CNY","人民币"},{"USD","美元"},{"EUR","欧元"},{"JPY","日元"},{"HKD","港币"},{"GBP","英镑"},{"KRW","韩元"},

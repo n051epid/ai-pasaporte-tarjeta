@@ -1,5 +1,6 @@
 #include "tool_tasks.hpp"
 #include "native_services.hpp"
+#include "fishing_client.hpp"
 #include "board.hpp"
 #include "network_policy.hpp"
 #include "word_list.hpp"
@@ -134,6 +135,67 @@ void NativeServices::publish(const Job& job,const char* state,const char* phase,
             cJSON_AddNumberToObject(a,"i",r.id);cJSON_AddStringToObject(a,"p",r.poi_id);cJSON_AddStringToObject(a,"n",r.name);
             cJSON_AddStringToObject(a,"c",r.city);cJSON_AddStringToObject(a,"a",r.address);cJSON_AddNumberToObject(a,"no",r.card_no);
             cJSON_AddNumberToObject(a,"k",r.checkins);cJSON_AddBoolToObject(a,"in",r.checked_in);cJSON_AddItemToArray(cards,a);}}
+    // 赛博钓鱼: 只发当前 tab 需要的列表，避免鱼/水层/科普同时入队撑爆 4 KiB 消息。
+    if(job.app==App::Fishing&&!strcmp(phase,"ready")){
+        const auto& v=page_.fishing;auto* o=cJSON_AddObjectToObject(j.value,"fishing");
+        cJSON_AddNumberToObject(o,"tab",int(v.tab));cJSON_AddStringToObject(o,"d",v.device_id);
+        cJSON_AddNumberToObject(o,"e",v.energy);cJSON_AddNumberToObject(o,"em",v.energy_max);
+        cJSON_AddNumberToObject(o,"t",v.tickets);cJSON_AddNumberToObject(o,"cl",v.casts_to_lucky);
+        cJSON_AddNumberToObject(o,"au",v.alerts_unread);  // 鱼塘防护告警未读数
+        // 上钩逃离提醒：hk 恒发（0 表示清掉旧提醒），新 id 才响铃。
+        cJSON_AddNumberToObject(o,"hk",v.hook_notice_kind);
+        if(v.hook_notice_kind){cJSON_AddNumberToObject(o,"hi",v.hook_notice_id);
+            cJSON_AddStringToObject(o,"ht",v.hook_notice);}
+        if(v.alerts_unread){cJSON_AddStringToObject(o,"aa",v.last_actor);
+            cJSON_AddBoolToObject(o,"ab",v.last_alert_blocked);cJSON_AddStringToObject(o,"ah",v.last_alert_hm);}
+        const auto addScience=[](cJSON* parent,const fishing::ScienceCard& s){
+            cJSON_AddStringToObject(parent,"cn",s.class_name);cJSON_AddStringToObject(parent,"or",s.order_name);
+            cJSON_AddStringToObject(parent,"fa",s.family_name);cJSON_AddStringToObject(parent,"sn",s.scientific_name);
+            cJSON_AddStringToObject(parent,"di",s.distribution);cJSON_AddNumberToObject(parent,"d0",s.depth_min);
+            cJSON_AddNumberToObject(parent,"d1",s.depth_max);cJSON_AddStringToObject(parent,"db",s.depth_band);
+            cJSON_AddStringToObject(parent,"fo",s.diet);cJSON_AddStringToObject(parent,"id",s.identification);
+            cJSON_AddStringToObject(parent,"th",s.thumb_path);
+        };
+        if(v.tab==fishing::Tab::Pond){
+            cJSON_AddNumberToObject(o,"fi",v.fish_index);auto* list=cJSON_AddArrayToObject(o,"f");
+            for(unsigned i=0;i<v.fish_count;++i){const auto& f=v.fish[i];auto* a=cJSON_CreateArray();
+                cJSON_AddItemToArray(a,cJSON_CreateNumber(f.id));cJSON_AddItemToArray(a,cJSON_CreateString(f.species));
+                cJSON_AddItemToArray(a,cJSON_CreateString(f.rarity));cJSON_AddItemToArray(a,cJSON_CreateString(f.place));cJSON_AddItemToArray(list,a);}
+        }else if(v.tab==fishing::Tab::Nearby){
+            cJSON_AddNumberToObject(o,"pi",v.pond_index);auto* list=cJSON_AddArrayToObject(o,"p");
+            for(unsigned i=0;i<v.pond_count;++i){const auto& p=v.ponds[i];auto* a=cJSON_CreateArray();
+                cJSON_AddItemToArray(a,cJSON_CreateString(p.mac));cJSON_AddItemToArray(a,cJSON_CreateString(p.nickname));
+                cJSON_AddItemToArray(a,cJSON_CreateNumber(p.dist_m));cJSON_AddItemToArray(a,cJSON_CreateNumber(p.fish_count));cJSON_AddItemToArray(list,a);}
+        }else if(v.tab==fishing::Tab::Sea){
+            cJSON_AddStringToObject(o,"an",v.area_name);cJSON_AddStringToObject(o,"as",v.sea_name);
+            cJSON_AddNumberToObject(o,"ak",v.area_km);cJSON_AddNumberToObject(o,"bi",v.band_index);
+            auto* list=cJSON_AddArrayToObject(o,"b");
+            for(unsigned i=0;i<v.band_count;++i){const auto& b=v.bands[i];                auto* row=cJSON_CreateArray();cJSON_AddItemToArray(row,cJSON_CreateString(b.name));
+                auto* fish=cJSON_CreateArray();
+                for(unsigned j=0;j<b.fish_count;++j){auto* f=cJSON_CreateArray();cJSON_AddItemToArray(f,cJSON_CreateString(b.fish[j].name));cJSON_AddItemToArray(f,cJSON_CreateString(b.fish[j].rarity));cJSON_AddItemToArray(fish,f);}
+                cJSON_AddItemToArray(row,fish);cJSON_AddItemToArray(list,row);}
+        }else if(v.tab==fishing::Tab::Science){
+            addScience(cJSON_AddObjectToObject(o,"s"),v.science);
+        }
+        if(v.has_cast){auto* c=cJSON_AddObjectToObject(o,"c");cJSON_AddStringToObject(c,"r",v.last_cast.result);
+            cJSON_AddStringToObject(c,"rt",v.last_cast.radius_tier);            cJSON_AddNumberToObject(c,"el",v.last_cast.energy_left);
+            // 只有本次 cast 请求才带等待时长（>0），其它快照带 0，固件据此判定"新抛竿"只启动一次等待。
+            const bool isCast=!strcmp(job.operation,"cast");
+            // 等待恢复认 /me 和进页的 "enter"：进钓鱼页时 live 发的是 "enter"，native 里
+            // 走默认 reqMe() 分支确实拉了 /me，若这里只认 "me" 会把 rw/wt 丢掉，
+            // 症状就是退出重进后"看不到正在抛的那一杆"。切 tab 的 /nearby /pond /sea 仍被挡住。
+            const bool isMe=fishing_client::allowsWaitRestore(job.operation);
+            const uint32_t rw=(isMe&&v.wait_left_ms)?v.wait_left_ms:0;
+            // wt = 服务端这一竿的总等待（pending_cast.wait_ms）。必须随 rw 一起送给 connectivity，
+            // 否则恢复态 total 会变成 0/1ms，UI 正计时永远停在 00:00。
+            const uint32_t wt=(isMe&&rw)?v.last_cast.wait_ms:0;
+            cJSON_AddNumberToObject(c,"w",isCast?v.last_cast.wait_ms:0);
+            cJSON_AddNumberToObject(c,"wt",wt);
+            cJSON_AddNumberToObject(c,"rw",rw);
+            cJSON_AddBoolToObject(c,"l",v.last_cast.was_lucky);cJSON_AddStringToObject(c,"sp",v.last_cast.species);
+            cJSON_AddStringToObject(c,"rr",v.last_cast.rarity);cJSON_AddStringToObject(c,"pl",v.last_cast.place);
+            addScience(cJSON_AddObjectToObject(c,"s"),v.last_cast.science);}
+    }
     if(job.app==App::Hacker&&!strcmp(phase,"ready")){auto* list=cJSON_AddArrayToObject(j.value,"stories");
         for(unsigned i=0;i<storyCount_;++i){const auto& s=page_.stories[i];auto* o=cJSON_CreateObject();cJSON_AddStringToObject(o,"t",s.title);cJSON_AddStringToObject(o,"s",s.site);cJSON_AddNumberToObject(o,"p",s.points);cJSON_AddNumberToObject(o,"c",s.comments);cJSON_AddNumberToObject(o,"at",s.at);cJSON_AddItemToArray(list,o);}}
     if(job.app==App::Quiz&&!strcmp(phase,"ready")&&page_.quiz.serial){const auto& q=page_.quiz;auto* o=cJSON_AddObjectToObject(j.value,"quiz");
@@ -274,7 +336,7 @@ void NativeServices::poll(){
     }
 }
 void NativeServices::run(void* context){auto& self=*static_cast<NativeServices*>(context);self.work();self.closeSocket();self.prerolling_=false;self.preroll_.reset();if((voiceChat(self.current_.app)&&strcmp(self.current_.operation,"probe"))||self.transcribing()||self.current_.app==App::Radio||self.current_.app==App::Podcast||self.current_.app==App::Words||self.current_.app==App::Daily||self.current_.app==App::Feishu)self.audio_.stop();self.ready_=self.listening_=self.speaking_=self.playing_=self.online_=false;self.finished_=true;vTaskSuspend(nullptr);}
-void NativeServices::work(){if(cancelled())return;if(!strcmp(current_.operation,"speak"))memo();else if(!strcmp(current_.operation,"locate"))locate();else if(!strcmp(current_.operation,"autolocate"))autoLocate();else if(current_.app==App::Home)home();else if(voiceChat(current_.app))chat();else if(current_.app==App::Radio)media();else if(current_.app==App::Podcast)podcast();else if(current_.app==App::Words)words();else if(current_.app==App::News)news();else if(current_.app==App::Rate)rates();else if(current_.app==App::History)history();else if(current_.app==App::Daily)daily();else if(current_.app==App::Quake)quake();else if(current_.app==App::FlightRadar)flightRadar();else if(current_.app==App::Attractions)attractions();else if(current_.app==App::Quiz)quiz();else if(current_.app==App::Hacker)hacker();else if(current_.app==App::Forecast)forecast();else if(current_.app==App::Stock)stock();else if(current_.app==App::Macro)macro();else if(current_.app==App::Typhoon)typhoon();else if(current_.app==App::Train)train();else if(current_.app==App::Hot)hot();else if(current_.app==App::Feishu)sayText();else if(transcribing())memo();stackFree_=uxTaskGetStackHighWaterMark(nullptr);}
+void NativeServices::work(){if(cancelled())return;if(!strcmp(current_.operation,"speak"))memo();else if(!strcmp(current_.operation,"locate"))locate();else if(!strcmp(current_.operation,"autolocate"))autoLocate();else if(current_.app==App::Home)home();else if(voiceChat(current_.app))chat();else if(current_.app==App::Radio)media();else if(current_.app==App::Podcast)podcast();else if(current_.app==App::Words)words();else if(current_.app==App::News)news();else if(current_.app==App::Rate)rates();else if(current_.app==App::History)history();else if(current_.app==App::Daily)daily();else if(current_.app==App::Quake)quake();else if(current_.app==App::FlightRadar)flightRadar();else if(current_.app==App::Attractions)attractions();else if(current_.app==App::Fishing)fishing();else if(current_.app==App::Quiz)quiz();else if(current_.app==App::Hacker)hacker();else if(current_.app==App::Forecast)forecast();else if(current_.app==App::Stock)stock();else if(current_.app==App::Macro)macro();else if(current_.app==App::Typhoon)typhoon();else if(current_.app==App::Train)train();else if(current_.app==App::Hot)hot();else if(current_.app==App::Feishu)sayText();else if(transcribing())memo();stackFree_=uxTaskGetStackHighWaterMark(nullptr);}
 // Once per boot: the clock synced (syncClock) and 小智's answer for each identity (cloudIdentity).
 namespace {bool clockTried;char cachedUrl[160],cachedToken[160];uint8_t cachedFor[6];const char* cachedOta;}
 bool NativeServices::syncClock(){
@@ -1890,6 +1952,74 @@ void NativeServices::attractions(){
         }
     }
     publish(current_,"已更新","ready");
+}
+// 赛博钓鱼: 请求构造/响应解析复用 firmware-fishing 的自包含客户端；这里只做 HTTP 适配。
+void NativeServices::fishing(){
+    publish(current_,"正在连接钓鱼服务","loading");
+    uint8_t raw[6]{};esp_read_mac(raw,ESP_MAC_WIFI_STA);
+    char deviceId[24]{};snprintf(deviceId,sizeof(deviceId),"%02x:%02x:%02x:%02x:%02x:%02x",raw[0],raw[1],raw[2],raw[3],raw[4],raw[5]);
+    char bearer[80]{};snprintf(bearer,sizeof(bearer),"Bearer %s",board::apiToken());
+    const char* headers[]{"Device-Id",deviceId,"Authorization",bearer,nullptr};
+    auto& v=page_.fishing;
+    snprintf(v.device_id,sizeof(v.device_id),"%02X%02X%02X%02X%02X%02X",raw[0],raw[1],raw[2],raw[3],raw[4],raw[5]);
+    float lat=31.2304f,lon=121.4737f;MediaPrefs prefs{};
+    if(mediaLoad("prefs",prefs)&&std::isfinite(prefs.latitude)&&std::isfinite(prefs.longitude)&&(prefs.latitude||prefs.longitude)){lat=prefs.latitude;lon=prefs.longitude;}
+    const char* op=current_.operation;
+    if(!strcmp(op,"nearby"))v.tab=fishing::Tab::Nearby;
+    else if(!strcmp(op,"sea"))v.tab=fishing::Tab::Sea;
+    else if(!strncmp(op,"ency:",5))v.tab=fishing::Tab::Science;
+    else if(!strcmp(op,"pond"))v.tab=fishing::Tab::Pond;
+    // 进钓鱼页/显式 /me（me 或 enter）拉的是状态，默认停在鱼塘页；把 tab 设为 Pond，
+    // 让 publish 把 /me 带回的 pond_fish 打包进 f 字段，否则鱼塘页误显示"鱼塘还空着"。
+    // 注意必须放在上面各显式 tab 之后，且不覆盖 cast：cast 命中后要继续显示鱼塘列表。
+    else if(fishing_client::allowsWaitRestore(op))v.tab=fishing::Tab::Pond;
+    fishing_client::Request req=fishing_client::reqMe();
+    if(!strcmp(op,"cast")){
+        char cid[56]{};snprintf(cid,sizeof(cid),"%08lx-%08lx",
+            (unsigned long)(esp_timer_get_time()/1000),
+            (static_cast<unsigned long>(raw[0])<<24|static_cast<unsigned long>(raw[1])<<16|
+             static_cast<unsigned long>(raw[2])<<8|static_cast<unsigned long>(raw[3])));
+        // 体力耗尽但有幸运券：自动用券抛竿，避免"按确认没反应"的死局。
+        // 体力充足时正常抛，不浪费券。
+        const bool useTicket=(v.energy==0&&v.tickets>0);
+        req=fishing_client::reqCast(cid,useTicket,0.0f);
+    }else if(!strcmp(op,"nearby"))req=fishing_client::reqNearby(lat,lon);
+    else if(!strcmp(op,"sea"))req=fishing_client::reqSeaNearest(lat,lon);
+    else if(!strncmp(op,"ency:",5))req=fishing_client::reqEncyclopedia(op+5);
+    else if(!strcmp(op,"pond"))req=fishing_client::reqPond();
+    std::unique_ptr<char[]> data(new(std::nothrow)char[8192]);
+    if(!data){publish(current_,"内存不足","error");return;}
+    if(!fetch(req.path,data.get(),8192,nullptr,nullptr,*req.body?req.body:nullptr,nullptr,headers)){
+        if(cancelled())return;
+        // 4xx 是业务拒绝而非服务故障：后端 detail 已写好「体力不足，请稍后再抛」「远抛冷却中」
+        // 「幸运券不足」等中文提示，原样呈现给用户；只有网络失败/5xx 才说「钓鱼服务不可用」。
+        // 注意 fetch 对 4xx 已把响应体收进 data（仅 sink 分支会丢弃非 200 body）。
+        const unsigned st=httpStatus_.load();
+        if(st>=400&&st<500){
+            Json err(cJSON_Parse(data.get()));
+            const cJSON* detail=err.value?cJSON_GetObjectItem(err.value,"detail"):nullptr;
+            if(cJSON_IsString(detail)&&*detail->valuestring){
+                char reason[96]{};copy(reason,detail->valuestring);
+                publish(current_,reason,"error");return;
+            }
+        }
+        publish(current_,"钓鱼服务不可用","error");
+        return;
+    }
+    if(cancelled())return;
+    static char pool[16384]{};
+    bool ok=false;
+    switch(req.op){
+        case fishing_client::Op::Me: ok=fishing_client::parseMe(data.get(),v,pool,sizeof(pool));break;
+        case fishing_client::Op::Pond: ok=fishing_client::parsePond(data.get(),v,pool,sizeof(pool));break;
+        case fishing_client::Op::Nearby: ok=fishing_client::parseNearby(data.get(),v,pool,sizeof(pool));break;
+        case fishing_client::Op::SeaNearest: ok=fishing_client::parseSeaNearest(data.get(),v,pool,sizeof(pool));break;
+        case fishing_client::Op::Encyclopedia: ok=fishing_client::parseEncyclopedia(data.get(),v,pool,sizeof(pool));break;
+        case fishing_client::Op::Cast: ok=fishing_client::parseCast(data.get(),v,pool,sizeof(pool));break;
+        default: break;
+    }
+    if(ok&&req.op==fishing_client::Op::Cast&&v.last_cast.energy_left)v.energy=v.last_cast.energy_left;
+    publish(current_,ok?"已更新":"数据解析失败",ok?"ready":"error");
 }
 // Hacker News front page through Algolia's search API: one HTTPS request, about 2.5 KB for ten stories.
 void NativeServices::hacker(){
