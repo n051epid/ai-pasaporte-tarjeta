@@ -42,6 +42,9 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE PASSPORT_DEVICE=1
   PASSPORT_STUB_AUDIO=${PASSPORT_STUB_AUDIO}
   PASSPORT_NO_WALKIE=${PASSPORT_NO_WALKIE}
   PASSPORT_SINGLE_PAGE=${PASSPORT_SINGLE_PAGE})
+if(PASSPORT_DEFAULT_ENGLISH)
+  target_compile_definitions(${COMPONENT_LIB} PRIVATE PASSPORT_DEFAULT_ENGLISH=1)
+endif()
 target_add_binary_data(${COMPONENT_LIB} "${SUITE}/contact_banner.rgb565" BINARY)
 # The fixed-point echo loop must share one C3 core with Opus in real time.
 set_source_files_properties("${LIVE}/audio_pipe.cpp" PROPERTIES COMPILE_OPTIONS "-O2")

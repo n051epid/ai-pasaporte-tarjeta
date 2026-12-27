@@ -293,7 +293,12 @@ bool Runtime::init(SystemSettings& settings) {
 #ifdef PASSPORT_SIM_ENGLISH
     uiLanguage = Language::English;
 #else
+    // PASSPORT_DEFAULT_ENGLISH builds ship with English on first boot; a saved choice still wins.
+#ifdef PASSPORT_DEFAULT_ENGLISH
+    uiLanguage = SettingsStore::loadByte("language", 1) == 1 ? Language::English : Language::Chinese;
+#else
     uiLanguage = SettingsStore::loadByte("language") == 1 ? Language::English : Language::Chinese;
+#endif
 #endif
     model.voiceJump = SettingsStore::loadByte("jump_off") != 1;  // stored as off, so a badge that never saved it has it on
     model.macOpen = SettingsStore::loadByte("mac_off") != 1;

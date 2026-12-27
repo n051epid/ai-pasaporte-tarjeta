@@ -3433,7 +3433,7 @@ void renderStopwatch(const Model& m){
 // PPT / 一键锁屏 page: a BLE HID keyboard link, a talk timer or the lock shortcut, and the last key sent.
 void initSlides(lv_obj_t* screen,bool lock=false){
     slidesRoot=lv_obj_create(screen);box(slidesRoot,0,35,240,257,kBg);
-    auto* chip=lv_obj_create(slidesRoot);box(chip,8,4,84,24,kAccent,12);auto* chipText=label(chip,0,2,84,LV_FONT_DEFAULT,kBg);setTextAlign(chipText,LV_TEXT_ALIGN_CENTER,0);setLabel(chipText,lock?"一键锁屏":"PPT 翻页");
+    auto* chip=lv_obj_create(slidesRoot);box(chip,8,4,84,24,kAccent,12);auto* chipText=label(chip,0,2,84,LV_FONT_DEFAULT,kBg);setTextAlign(chipText,LV_TEXT_ALIGN_CENTER,0);setLabel(chipText,tr(lock?"锁屏":"PPT 翻页"));
     slidesLink=label(slidesRoot,100,6,132,LV_FONT_DEFAULT,kMuted);setTextAlign(slidesLink,LV_TEXT_ALIGN_RIGHT,0);
     auto* card=lv_obj_create(slidesRoot);box(card,8,34,224,120,kPanel,12);lv_obj_set_style_border_width(card,1,0);lv_obj_set_style_border_color(card,lv_color_hex(kBorder),0);
     auto* title=label(card,12,8,200,LV_FONT_DEFAULT,kMuted);setLabel(title,tr(lock?"锁住 Mac / Win 屏幕":"演讲计时"));
@@ -3455,9 +3455,9 @@ void renderSlides(const Runtime& runtime){
     }
     setTextColor(slidesTime,lv_color_hex(kAccent),0);
     const bool off=!runtime.settings().bluetoothEnabled;
-    setLabel(slidesLink,off?"蓝牙已关闭":m.slidesReady?"已连接":m.bleEncrypted?"正在连接键盘":m.bleConnected?"正在配对":"未连接");
+    setLabel(slidesLink,tr(off?"蓝牙已关闭":m.slidesReady?"已连接":m.bleEncrypted?"正在连接键盘":m.bleConnected?"正在配对":"未连接"));
     setTextColor(slidesLink,lv_color_hex(m.slidesReady?kAccent:kWarn),0);
-    setLabel(slidesStatus,*m.lastNotice?tr(m.lastNotice):off?"● 请在设置中打开蓝牙":m.slidesReady?(lock?"● 可以锁屏":"● 可以翻页"):"● 在电脑蓝牙中添加此设备");
+    setLabel(slidesStatus,*m.lastNotice?tr(m.lastNotice):tr(off?"● 请在设置中打开蓝牙":m.slidesReady?(lock?"● 可以锁屏":"● 可以翻页"):"● 在电脑蓝牙中添加此设备"));
     setTextColor(slidesStatus,lv_color_hex(!*m.lastNotice&&m.slidesReady?kAccent:kWarn),0);
     const char* names[]={"上一页","下一页","开始放映","黑屏","结束放映","锁屏命令","解锁命令"};
     if(!m.slidesPressed)text[0]=0;else {char sent[24];snprintf(sent,sizeof(sent),"%s",tr(m.slidesFailed?"未发送：":"已发送："));snprintf(text,sizeof(text),"%s%s",sent,tr(names[static_cast<unsigned>(m.slidesLast)]));}

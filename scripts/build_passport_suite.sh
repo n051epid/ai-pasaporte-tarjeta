@@ -50,6 +50,8 @@ if "$FONT_PYTHON" -c "import PIL" 2>/dev/null; then "$FONT_PYTHON" "$ROOT/script
 # SIM_ENGLISH=1: the simulator in English, built apart in build-en (scripts/test_passport_menu_sim.py --english).
 BUILD_DIR="${PASSPORT_BUILD_DIR:-build}";BUILD_ARGS=(-B "$BUILD_DIR")
 if [[ "${SIM_ENGLISH:-}" == 1 ]]; then BUILD_DIR=build-en;BUILD_ARGS=(-B build-en -DPASSPORT_SIM_ENGLISH=1); fi
+# PASSPORT_DEFAULT_ENGLISH=1 builds an isolated English-default device image in build-en-default.
+if [[ "${PASSPORT_DEFAULT_ENGLISH:-}" == 1 ]]; then BUILD_DIR=build-en-default;BUILD_ARGS=(-B build-en-default -DPASSPORT_DEFAULT_ENGLISH=1); fi
 # Repo may have been moved since the last build; CMakeCache then holds the old
 # absolute project path and idf.py refuses to build. Detect and auto-recover by
 # moving the stale build aside (kept as *.oldpath-*, never deleted).
