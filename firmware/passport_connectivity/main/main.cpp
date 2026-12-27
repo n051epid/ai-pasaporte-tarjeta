@@ -1217,7 +1217,7 @@ extern "C" void app_main() {
             nextPppStart = esp_timer_get_time() + 3000000;
         }
         char inputPairCode[7]{};uint32_t inputPairEpoch{};const bool inputPairing=board::pairCode(inputPairCode,&inputPairEpoch);
-        board::keyMode(voiceChat(runtime.active()),runtime.generation()*8+static_cast<unsigned>(runtime.model.settingsPage)+(runtime.active()==App::Menu?menuService.revision()*64:0),runtime.power(nowBoard)==Power::Awake||runtime.active()==App::Slides||runtime.active()==App::PassLkr,inputPairEpoch,runtime.active()==App::Home&&!inputPairing);
+        board::keyMode(voiceChat(runtime.active()),runtime.generation()*8+static_cast<unsigned>(runtime.model.settingsPage)+(runtime.active()==App::Menu?menuService.revision()*64:0),runtime.power(nowBoard)==Power::Awake||runtime.active()==App::Slides,inputPairEpoch,runtime.active()==App::Home&&!inputPairing);
         if (const char *name = board::key()) {
             char currentPairCode[7]{};uint32_t currentPairEpoch{};const bool currentPairing=board::pairCode(currentPairCode,&currentPairEpoch);
             if(inputPairing||currentPairing) {
@@ -1351,7 +1351,7 @@ extern "C" void app_main() {
         if(wifiInitialized)wifiPowerSave();
 #ifdef PASSPORT_DEVICE
         char nextPairCode[7]{};uint32_t nextPairEpoch{};board::pairCode(nextPairCode,&nextPairEpoch);
-        board::keyMode(voiceChat(runtime.active()),runtime.generation()*8+static_cast<unsigned>(runtime.model.settingsPage)+(runtime.active()==App::Menu?menuService.revision()*64:0),runtime.power(esp_timer_get_time()/1000000)==Power::Awake||runtime.active()==App::Slides||runtime.active()==App::PassLkr,nextPairEpoch,runtime.active()==App::Home&&!*nextPairCode);
+        board::keyMode(voiceChat(runtime.active()),runtime.generation()*8+static_cast<unsigned>(runtime.model.settingsPage)+(runtime.active()==App::Menu?menuService.revision()*64:0),runtime.power(esp_timer_get_time()/1000000)==Power::Awake||runtime.active()==App::Slides,nextPairEpoch,runtime.active()==App::Home&&!*nextPairCode);
         uiResourcesReady(live.nativeIdle());
         // Uploads arrive on the HTTP task; redraw the card and stay awake while flash is written.
         static uint32_t identityShown=identityRevision();

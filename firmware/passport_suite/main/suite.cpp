@@ -2430,7 +2430,7 @@ Power Runtime::automaticPower(uint64_t now) const {
     // 对讲机 listens on its page, and on every page with 后台接收对讲 on.
     // White noise plays on too, and a snoozed alarm or a running countdown must still be awake to ring.
     // On USB with 连电脑时常亮 off only the screen goes dark: deep sleep would drop the computer link.
-    if (connected_ || ((active_ == App::Radio || active_ == App::Podcast) && model.mediaPlaying) || (active_ == App::Noise && model.noisePlaying) || model.alarmSnooze || model.timerEnd || model.focusRunning || model.swRunning || active_ == App::Motion || active_ == App::Guard || ((active_ == App::Slides || active_ == App::Dictation) && model.bleConnected)
+    if (connected_ || ((active_ == App::Radio || active_ == App::Podcast) && model.mediaPlaying) || (active_ == App::Noise && model.noisePlaying) || model.alarmSnooze || model.timerEnd || model.focusRunning || model.swRunning || active_ == App::Motion || active_ == App::Guard || ((active_ == App::Slides || active_ == App::Dictation || active_ == App::PassLkr) && model.bleConnected)
         || ((active_ == App::Home || active_ == App::Menu) && model.wakeWord) || model.walkieListen || active_ == App::Walkie) return Power::ScreenOff;
     return Power::DeepSleepIntent;
 }
