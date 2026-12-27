@@ -55,6 +55,11 @@ void ble_store_config_init(void);
 
 namespace {
 using namespace passport;
+#ifdef PASSPORT_DEVICE
+// Survives deep sleep: a key wake on the 一键锁屏 page resumes that page instead of the home screen,
+// so the badge only reconnects BLE and waits for long Down to type the unlock password.
+RTC_DATA_ATTR uint8_t passLkrSleepResume = 0;
+#endif
 Runtime& runtime=startupObject<Runtime>();
 MenuService& menuService=startupObject<MenuService>();
 LiveServices live(runtime);
@@ -1008,8 +1013,14 @@ extern "C" void app_main() {
     // 已保存的 WiFi: a board set up before 0.4.9 starts its list with the network it already has.
     if(*settings.wifiSsid)runtime.rememberWifi(settings.wifiSsid,settings.wifiPassword);else runtime.reloadWifi();
 #ifdef PASSPORT_DEVICE
+    const auto wakeCause=esp_sleep_get_wakeup_cause();
     // A timer wake is the alarm's early call to set the clock: stay dark (the alarm, or a key, lights it).
-    if(esp_sleep_get_wakeup_cause()==ESP_SLEEP_WAKEUP_TIMER)runtime.darken();
+    if(wakeCause==ESP_SLEEP_WAKEUP_TIMER)runtime.darken();
+    // A key wake from deep sleep on 一键锁屏 resumes that page, ready to reconnect BLE and type the unlock password.
+    if(passLkrSleepResume){
+        passLkrSleepResume=0;
+        if(wakeCause!=ESP_SLEEP_WAKEUP_TIMER)runtime.switchTo(App::PassLkr);
+    }
 #endif
 #ifdef PASSPORT_DEVICE
     runtime.model.volume=board::volume();
@@ -1396,6 +1407,7 @@ extern "C" void app_main() {
                 board::wakeAfter(next?static_cast<uint32_t>(std::max<time_t>(1,next-clock>600?next-clock-300:next-clock)):0);
                 if(wifiInitialized&&!sleepWifiStopped){wifiRetryBudget=0;wifiRetryAt=0;esp_wifi_stop();sleepWifiStopped=true;}
                 live.rememberHome();
+                passLkrSleepResume=(!usb&&runtime.active()==App::PassLkr)?1:0;
                 board::power(2);
             }
         }else{
