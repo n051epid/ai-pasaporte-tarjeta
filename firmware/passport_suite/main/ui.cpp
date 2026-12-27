@@ -781,7 +781,10 @@ void renderMenu(const Runtime& runtime){
         char key[40];snprintf(key,sizeof(key),"菜单·%s",menuLabel(app));const char* cell=!list&&uiLanguage==Language::English?i18n::exact(key):nullptr;
         setLabel(cellNames[i],cell?cell:menuLabel(app));setTextColor(cellNames[i],lv_color_hex(on?kBg:kText),0);
     }
-    setLabel(menuTitle,list||layout.mode==MenuLayout::Continuous?"全部功能":layout.mode==MenuLayout::Categories?kMenuPages[view.groups[page]]:layout.names[view.groups[page]]);
+    if(list||layout.mode==MenuLayout::Continuous)setLabel(menuTitle,"全部功能");
+    else if(view.groups[page]==MenuLayout::kFavoritesGroup)setLabel(menuTitle,i18n::exact("常用"));
+    else if(layout.mode==MenuLayout::Categories)setLabel(menuTitle,kMenuPages[view.groups[page]]);
+    else setLabel(menuTitle,layout.names[view.groups[page]]);
     char text[16];snprintf(text,sizeof(text),"%u/%u",list?selected+1:page+1,list?view.count:view.pages);setLabel(menuPage,text);
 }
 // Torch: the whole screen in one colour; main.cpp drives the backlight from the level.

@@ -425,6 +425,7 @@ class Runtime {
     bool screenOff_{};  // long Confirm on the home page: screen off until the next key, on USB too
     bool quarantined_{};
     uint8_t selection_{};
+    uint8_t menuSelection_{};  // view position; unlike selection_, distinguishes a favorite shortcut from its category entry
     MenuLayout menuLayout_{};
     MenuView menuView_{};
     uint8_t menuTopRow_{};
@@ -440,7 +441,7 @@ public:
     bool configureMenu(const MenuLayout& layout,bool persist=true);
     const MenuLayout& menuLayout()const{return menuLayout_;}
     const MenuView& menuView()const{return menuView_;}
-    unsigned menuPosition()const{return menuView_.position(selection_);}
+    unsigned menuPosition()const{return menuSelection_;}
     unsigned menuWindowStart()const{return menuLayout_.mode==MenuLayout::List?menuTopRow_:menuView_.starts[menuView_.page(menuPosition())];}
     App selectedApp()const{return kFunctions[selection_];}
     bool setIdleMinutes(uint32_t minutes);

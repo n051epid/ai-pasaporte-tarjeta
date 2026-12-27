@@ -321,7 +321,8 @@ bool Runtime::init(SystemSettings& settings) {
     return false;
 }
 void Runtime::ensureMenuSelection(){
-    if(menuView_.position(selection_)>=menuView_.count)selection_=menuView_.items[0];
+    if(menuSelection_>=menuView_.count)menuSelection_=0;
+    selection_=menuView_.items[menuSelection_];
     // Only the compact list scrolls; every other mode shows the selection's whole page.
     constexpr unsigned rows=MenuLayout::kListRows;const unsigned row=menuPosition();
     if(row<menuTopRow_)menuTopRow_=row;
@@ -331,7 +332,7 @@ void Runtime::ensureMenuSelection(){
 void Runtime::moveMenu(int delta){
     const int count=menuView_.count;
     const int next=(static_cast<int>(menuPosition())+delta%count+count)%count;
-    selection_=menuView_.items[next];ensureMenuSelection();
+    menuSelection_=static_cast<uint8_t>(next);ensureMenuSelection();
 }
 bool Runtime::configureMenu(const MenuLayout& layout,bool persist){
     if(!layout.valid())return false;
@@ -476,7 +477,7 @@ bool Runtime::longKey(bool up, uint64_t now) {
     }
     if (active_ == App::Menu) {
         if(menuLayout_.mode==MenuLayout::List)moveMenu(up?-int(MenuLayout::kListRows):int(MenuLayout::kListRows));
-        else {const unsigned pages=menuView_.pages,page=menuView_.page(menuPosition());selection_=menuView_.items[menuView_.starts[(page+(up?pages-1:1))%pages]];ensureMenuSelection();}
+        else {const unsigned pages=menuView_.pages,page=menuView_.page(menuPosition());menuSelection_=menuView_.starts[(page+(up?pages-1:1))%pages];ensureMenuSelection();}
         return true;
     }
     if (active_ == App::Calendar) {
@@ -1502,10 +1503,18 @@ Result Runtime::switchTo(App target, bool failAlloc, bool failStart) {
         workspace_ = nullptr; workspaceBytes_ = 0;
         return lastResult = Result::StartFailed;
     }
+    const bool fromMenu=active_==App::Menu;
+    // Entering the menu from Home always lands on the configured Favorites screen; Back from an app still preserves its entry.
+    if(target==App::Menu&&active_==App::Home&&(menuLayout_.mode==MenuLayout::Categories||menuLayout_.mode==MenuLayout::Custom)&&menuLayout_.favoriteCount){menuSelection_=0;selection_=menuView_.items[0];ensureMenuSelection();}
     active_ = target;
     ++switches;
     // The menu shows the page last opened, however it was opened (说功能名跳转 too): Back lands on its icon.
-    if (const auto at = std::find(kFunctions.begin(), kFunctions.end(), target); at != kFunctions.end()&&menuLayout_.shown(target)){selection_=static_cast<uint8_t>(at-kFunctions.begin());ensureMenuSelection();}
+    // A favorite and its category entry share an App ID, so preserve the exact view position when opening from the menu.
+    if (const auto at = std::find(kFunctions.begin(), kFunctions.end(), target); at != kFunctions.end()&&menuLayout_.shown(target)){
+        const auto catalog=static_cast<uint8_t>(at-kFunctions.begin());
+        if(!fromMenu||selection_!=catalog)menuSelection_=menuView_.position(catalog);
+        selection_=catalog;ensureMenuSelection();
+    }
     if (target == App::Words) {
         // A deck that fails to load or no longer matches the list starts over.
         if (!SettingsStore::loadWords(model.words) || model.words.next > kWordCount) model.words = {};

@@ -13,13 +13,17 @@ inline unsigned menuCategory(App app) {
 }
 // All fields are bytes: a stable, endian-independent NVS/wire record. App IDs, never menu positions.
 struct MenuLayout {
-    static constexpr unsigned kVersion=1,kApps=64,kCategories=6,kPages=8,kName=25,kBytes=482,kListRows=7;
+    static constexpr unsigned kVersion=2,kApps=64,kCategories=6,kPages=8,kName=25,kFavorites=9,kLegacyBytes=482,kBytes=kLegacyBytes+1+kFavorites,kListRows=7;
+    static constexpr unsigned kViewItems=kApps+kFavorites,kViewPages=kPages+1;
+    static constexpr uint8_t kFavoritesGroup=255;
     // Continuous: no named pages, nine icons a screen. List: no pages, kListRows compact rows; it shares Continuous's order.
     enum Mode : uint8_t { Categories, Continuous, Custom, List };
     static unsigned orderOf(unsigned mode){return mode==List?Continuous:mode;}
     uint8_t version{kVersion},mode{},catalogCount{static_cast<uint8_t>(kFunctions.size())},pageCount{kCategories};
     uint8_t hidden[8]{},categories[kCategories]{0,1,2,3,4,5},order[3][kApps]{},assignment[kApps]{},pages[kPages]{};
     char names[kPages][kName]{};
+    // App IDs, not positions. These are shortcuts duplicated ahead of the normal categories.
+    uint8_t favoriteCount{},favorites[kFavorites]{};
     bool shown(App app)const {const auto id=static_cast<unsigned>(app);return appEnabled(app)&&id<kApps&&!(hidden[id/8]&(1u<<(id%8)));}
     void show(App app,bool yes){const auto id=static_cast<unsigned>(app);if(id<kApps){if(yes)hidden[id/8]&=~(1u<<(id%8));else hidden[id/8]|=1u<<(id%8);}}
     static bool textValid(const char* text) {
@@ -39,6 +43,9 @@ struct MenuLayout {
         if(version!=kVersion||mode>List||!pageCount||pageCount>kPages||catalogCount>kFunctions.size()||(!older&&catalogCount!=kFunctions.size())||!catalogCount)return false;
         uint64_t known=0;for(auto app:kFunctions)known|=uint64_t{1}<<static_cast<unsigned>(app);
         for(unsigned i=0;i<kApps;++i)if((hidden[i/8]&(1u<<(i%8)))&&(!(known&(uint64_t{1}<<i))||i==static_cast<unsigned>(App::Settings)))return false;
+        if(favoriteCount>kFavorites)return false;
+        uint64_t favoriteBits=0;
+        for(unsigned i=0;i<favoriteCount;++i){const unsigned id=favorites[i];if(id>=kApps||!(known&(uint64_t{1}<<id))||(favoriteBits&(uint64_t{1}<<id))||!shown(static_cast<App>(id)))return false;favoriteBits|=uint64_t{1}<<id;}
         unsigned groupBits=0,pageBits=0;
         for(auto group:categories){if(group>=kCategories||(groupBits&(1u<<group)))return false;groupBits|=1u<<group;}
         for(unsigned i=0;i<pageCount;++i){if(pages[i]>=pageCount||(pageBits&(1u<<pages[i]))||!textValid(names[i]))return false;pageBits|=1u<<pages[i];}
@@ -73,6 +80,7 @@ static_assert(sizeof(MenuLayout)==MenuLayout::kBytes);
 static_assert(static_cast<unsigned>(App::Count)<=MenuLayout::kApps&&kFunctions.size()<=MenuLayout::kApps);
 inline MenuLayout defaultMenuLayout(){
     MenuLayout layout;std::memset(layout.order,255,sizeof(layout.order));
+    std::memset(layout.favorites,255,sizeof(layout.favorites));
     for(unsigned i=0;i<MenuLayout::kPages;++i)layout.pages[i]=i;
     // Short names fit the custom-page eight-character limit (the original category titles can be longer).
     // A category of more than nine fills a second page (its name with "续"), as on the category screens.
@@ -93,10 +101,16 @@ inline MenuLayout defaultMenuLayout(){
     return layout;
 }
 struct MenuView {
-    uint8_t items[MenuLayout::kApps]{},starts[MenuLayout::kPages+1]{},groups[MenuLayout::kPages]{},count{},pages{};
+    uint8_t items[MenuLayout::kViewItems]{},starts[MenuLayout::kViewPages+1]{},groups[MenuLayout::kViewPages]{},count{},pages{};
     void build(const MenuLayout& layout){
         count=pages=0;
         const bool flat=layout.mode==MenuLayout::Continuous||layout.mode==MenuLayout::List;
+        // Favorites are a fixed shortcut screen, not a category: the same app remains in its normal category.
+        if((layout.mode==MenuLayout::Categories||layout.mode==MenuLayout::Custom)&&layout.favoriteCount){
+            const auto begin=count;
+            for(unsigned i=0;i<layout.favoriteCount;++i){const auto app=static_cast<App>(layout.favorites[i]);const int index=menuCatalogIndex(app);if(index>=0&&layout.shown(app))items[count++]=static_cast<uint8_t>(index);}
+            if(count!=begin){starts[pages]=begin;groups[pages++]=MenuLayout::kFavoritesGroup;}
+        }
         const unsigned groups=flat?1:layout.mode==MenuLayout::Categories?MenuLayout::kCategories:layout.pageCount;
         for(unsigned p=0;p<groups;++p){
             const unsigned group=layout.mode==MenuLayout::Categories?layout.categories[p]:layout.mode==MenuLayout::Custom?layout.pages[p]:0;
@@ -110,8 +124,8 @@ struct MenuView {
         }
         // A category of more than nine goes on over another screen (custom pages hold nine at most).
         if(layout.mode==MenuLayout::Categories){
-            uint8_t s[MenuLayout::kPages]{},g[MenuLayout::kPages]{};unsigned n=0;
-            for(unsigned p=0;p<pages;++p){const unsigned end=p+1<pages?starts[p+1]:count;for(unsigned at=starts[p];at<end&&n<MenuLayout::kPages;at+=9){s[n]=at;g[n++]=this->groups[p];}}
+            uint8_t s[MenuLayout::kViewPages]{},g[MenuLayout::kViewPages]{};unsigned n=0;
+            for(unsigned p=0;p<pages;++p){const unsigned end=p+1<pages?starts[p+1]:count;for(unsigned at=starts[p];at<end&&n<MenuLayout::kViewPages;at+=9){s[n]=at;g[n++]=this->groups[p];}}
             memcpy(starts,s,n);memcpy(this->groups,g,n);pages=n;
         }
         // Nine a screen: at most 64 apps, so at most kPages screens.

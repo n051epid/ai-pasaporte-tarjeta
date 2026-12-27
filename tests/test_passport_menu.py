@@ -123,6 +123,22 @@ int main(int argc,char** argv){
     assert(argc==2);auto d=defaultMenuLayout();assert(d.valid());
     std::ofstream file(argv[1],std::ios::binary);file.write(reinterpret_cast<char*>(&d),sizeof(d));file.close();
     MenuView view;view.build(d);assert(view.count==kFunctions.size()&&view.pages==d.pageCount&&view.pages<=8);
+    // Favorites duplicate app IDs in a fixed first screen and leave the normal categories intact.
+    d.favoriteCount=3;d.favorites[0]=unsigned(App::Chat);d.favorites[1]=unsigned(App::Focus);d.favorites[2]=unsigned(App::Settings);
+    assert(d.valid());view.build(d);assert(view.count==kFunctions.size()+3&&view.pages==d.pageCount+1&&view.groups[0]==MenuLayout::kFavoritesGroup);
+    assert(kFunctions[view.items[0]]==App::Chat&&kFunctions[view.items[1]]==App::Focus&&kFunctions[view.items[2]]==App::Settings);
+    assert(view.starts[1]==3&&view.page(0)==0&&view.page(3)==1);
+    auto badFav=d;badFav.favorites[1]=badFav.favorites[0];assert(!badFav.valid());
+    badFav=d;badFav.show(App::Focus,false);assert(!badFav.valid());
+    badFav=d;badFav.favoriteCount=MenuLayout::kFavorites+1;assert(!badFav.valid());
+    for(auto mode:{MenuLayout::Continuous,MenuLayout::List}){badFav=d;badFav.mode=mode;view.build(badFav);assert(view.count==kFunctions.size());}
+    badFav=d;badFav.mode=MenuLayout::Custom;view.build(badFav);
+    assert(view.count==kFunctions.size()+3&&view.pages==badFav.pageCount+1&&view.groups[0]==MenuLayout::kFavoritesGroup);
+    assert(kFunctions[view.items[0]]==App::Chat&&kFunctions[view.items[1]]==App::Focus&&kFunctions[view.items[2]]==App::Settings);
+    // The v1 record is the unchanged 482-byte prefix; migrating it starts with no favorites.
+    MenuLayout legacy{};const auto original=defaultMenuLayout();static_assert(MenuLayout::kLegacyBytes<sizeof(MenuLayout));std::memcpy(&legacy,&original,MenuLayout::kLegacyBytes);legacy.version=1;
+    legacy.version=MenuLayout::kVersion;std::memset(legacy.favorites,255,sizeof(legacy.favorites));assert(legacy.upgrade()&&legacy.valid()&&legacy.favoriteCount==0);
+    d=defaultMenuLayout();
     for(auto app:kFunctions)d.show(app,app==App::Settings);
     view.build(d);assert(d.valid()&&view.count==1&&view.pages==1&&kFunctions[view.items[0]]==App::Settings);
     auto bad=d;bad.show(App::Settings,false);assert(!bad.valid());bad=d;bad.order[0][0]=0;assert(!bad.valid());
@@ -154,16 +170,20 @@ int main(int argc,char** argv){
                             str(folder/'test.cpp'), '-o', str(folder/'test')], check=True)
             subprocess.run([str(folder/'test'), str(folder/'default.bin')], check=True)
             raw = (folder/'default.bin').read_bytes()
-            self.assertEqual(len(raw),482)
+            self.assertEqual(len(raw),492)
             node = r'''
 const fs=require('fs'),vm=require('vm');vm.runInThisContext(fs.readFileSync(process.argv[1],'utf8'));
 const input=process.argv[2],decoded=PassportMenu.decode(input);
 const n=decoded.orders[0].length;if(!n||decoded.names[0]!=='小智语音')throw Error('wrong layout');
 if(PassportMenu.encode(decoded)!==input)throw Error('wire roundtrip mismatch');
-decoded.mode=2;decoded.names[0]='我的常用';decoded.orders[2].reverse();
+decoded.mode=2;decoded.names[0]='我的常用';decoded.orders[2].reverse();decoded.favorites=[1,4,10];
 if(PassportMenu.decode(PassportMenu.encode(decoded)).names[0]!=='我的常用')throw Error('UTF8 mismatch');
+const withFavorites=PassportMenu.decode(PassportMenu.encode(decoded));if(withFavorites.favorites.join(',')!=='1,4,10')throw Error('favorite roundtrip');
 decoded.names[0]='a'.repeat(9);let rejected=false;try{PassportMenu.encode(decoded)}catch(e){rejected=true}if(!rejected)throw Error('name bound');
-console.log(JSON.stringify({bytes:482,apps:n,random_layouts:1000,wire_roundtrip:true}));
+decoded.names[0]='常用';decoded.favorites=[1,1];rejected=false;try{PassportMenu.encode(decoded)}catch(e){rejected=true}if(!rejected)throw Error('duplicate favorite');
+decoded.favorites=Array(10).fill(1);rejected=false;try{PassportMenu.encode(decoded)}catch(e){rejected=true}if(!rejected)throw Error('favorite bound');
+const legacy=Buffer.from(input,'base64').subarray(0,482);legacy[0]=1;const old=PassportMenu.decode(legacy.toString('base64'));if(old.favorites.length)throw Error('legacy favorites');
+console.log(JSON.stringify({bytes:492,apps:n,random_layouts:1000,wire_roundtrip:true,legacy_decode:true,favorites:true}));
 '''
             subprocess.run(['node','-e',node,str(ROOT/'scripts/passport_menu.js'),base64.b64encode(raw).decode()],check=True)
 

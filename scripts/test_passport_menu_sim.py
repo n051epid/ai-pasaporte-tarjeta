@@ -86,7 +86,7 @@ def main():
         (OUT/'i18n-missing.txt').write_text(''.join(sorted({unquote(l[10:],errors='replace').replace('\n','|')+'\n' for l in log.splitlines() if l.startswith('I18N_MISS ')})),encoding='utf-8')
     assert proc.returncode==0 and not failures,failures or log[-4000:]
     for marker in ('SIM_BOOT_OK suite','NETWORK_OK real_wifi_driver=1','SUITE_PASS','SUITE_DONE','menu_layout_categories_continuous_custom_order_hidden_voice_nvs_and_recovery'):assert marker in log,marker
-    for frame in ('menu_continuous_top','menu_continuous_scroll','menu_custom_finance','menu_custom_daily','menu_settings_only'):assert frame in frames,frame
+    for frame in ('menu_favorites','menu_continuous_top','menu_continuous_scroll','menu_custom_finance','menu_custom_daily','menu_custom_favorites','menu_settings_only'):assert frame in frames,frame
     cold=subprocess.run([str(EMU),'--chip','esp32c3','--firmware',str(flash),'--wifi-auth','wpa2-psk','--net','user','--log-color','never','--exit-on','MENU_BOOT','--timeout','30s'],capture_output=True,timeout=40)
     coldlog=cold.stdout.decode(errors='replace');(OUT/'cold-boot.log').write_text(coldlog)
     assert cold.returncode==0 and 'MENU_BOOT mode=2 visible=6 pages=2' in coldlog,coldlog[-4000:]

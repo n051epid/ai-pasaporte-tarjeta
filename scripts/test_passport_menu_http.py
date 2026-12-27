@@ -2,6 +2,7 @@
 """Real HTTP/NVS menu transactions in the C3 connectivity firmware. No physical device."""
 import base64
 import json
+import os
 from pathlib import Path
 import socket
 import subprocess
@@ -10,7 +11,7 @@ import urllib.error
 import urllib.request
 
 ROOT=Path(__file__).resolve().parents[1]
-BUILD=ROOT/'firmware/passport_connectivity/build'
+BUILD=ROOT/'firmware/passport_connectivity'/os.environ.get('PASSPORT_BUILD_DIR','build')
 OUT=ROOT/'releases/menu-customization-http-test'
 EMU=Path.home()/'.local/share/esp32-agent/bin/esp-emu'
 HTTP=urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -64,14 +65,14 @@ def main():
             if identity not in keep:raw[4+identity//8]|=1<<(identity%8)
         raw[210:274]=bytes(64)
         for identity in (10,35,47):raw[210+identity]=1
-        raw[274:276]=bytes((1,0));raw[282:482]=bytes(200)
+        raw[274:276]=bytes((1,0));raw[282:482]=bytes(200);raw[482]=2;raw[483:485]=bytes((1,4));raw[485:492]=bytes([255])*7
         for group,name in enumerate(('常用','财经工具')):encoded=name.encode();raw[282+group*25:282+group*25+len(encoded)]=encoded
         state=save(state,raw);saved=state['layout']
     finally:stop(process,log)
     process,log,cold=start('http-coldboot.log')
     try:assert cold['layout']==saved
     finally:stop(process,log)
-    report={'status':'PASS','apps':43,'continuous_order_saved':True,'custom_layout_saved':True,'invalid_layout_rejected':True,'stale_revision_rejected':True,'cold_boot_persisted':True,'physical_device_accessed':False}
+    report={'status':'PASS','apps':43,'continuous_order_saved':True,'custom_layout_saved':True,'favorites_saved':True,'invalid_layout_rejected':True,'stale_revision_rejected':True,'cold_boot_persisted':True,'physical_device_accessed':False}
     (OUT/'verification.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report),flush=True)
 
 

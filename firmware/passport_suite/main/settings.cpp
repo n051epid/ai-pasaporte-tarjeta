@@ -53,16 +53,22 @@ uint8_t SettingsStore::loadByte(const char* key, uint8_t fallback) {
     return value;
 }
 bool SettingsStore::loadMenu(MenuLayout& layout) {
-    Handle handle;MenuLayout candidate;size_t size=sizeof(candidate);
-    if(nvs_open("suite_system",NVS_READONLY,&handle.value)!=ESP_OK||nvs_get_blob(handle.value,"menu_v1",&candidate,&size)!=ESP_OK||size!=sizeof(candidate)||!candidate.upgrade()){
-        layout=defaultMenuLayout();return false;
+    Handle handle;MenuLayout candidate{};size_t size=sizeof(candidate);
+    if(nvs_open("suite_system",NVS_READONLY,&handle.value)!=ESP_OK){layout=defaultMenuLayout();return false;}
+    if(nvs_get_blob(handle.value,"menu_v2",&candidate,&size)==ESP_OK&&size==sizeof(candidate)&&candidate.upgrade()){layout=candidate;return true;}
+    // v1 kept the first 482 bytes unchanged. Migrate it without discarding the user's order,
+    // hidden apps, custom pages or names; favorites start empty.
+    candidate=MenuLayout{};size=MenuLayout::kLegacyBytes;
+    if(nvs_get_blob(handle.value,"menu_v1",&candidate,&size)==ESP_OK&&size==MenuLayout::kLegacyBytes){
+        candidate.version=MenuLayout::kVersion;std::memset(candidate.favorites,255,sizeof(candidate.favorites));
+        if(candidate.upgrade()){layout=candidate;SettingsStore::saveMenu(layout);return true;}
     }
-    layout=candidate;return true;
+    layout=defaultMenuLayout();return false;
 }
 bool SettingsStore::saveMenu(const MenuLayout& layout) {
     Handle handle;
     return layout.valid()&&nvs_open("suite_system",NVS_READWRITE,&handle.value)==ESP_OK
-        &&nvs_set_blob(handle.value,"menu_v1",&layout,sizeof(layout))==ESP_OK&&nvs_commit(handle.value)==ESP_OK;
+        &&nvs_set_blob(handle.value,"menu_v2",&layout,sizeof(layout))==ESP_OK&&nvs_commit(handle.value)==ESP_OK;
 }
 bool SettingsStore::saveByte(const char* key, uint8_t value) {
     Handle handle;

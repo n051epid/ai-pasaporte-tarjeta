@@ -1523,6 +1523,15 @@ static MenuLayout sampleCustomMenu(){
 static void menuLayoutTests(Runtime& runtime){
     auto layout=defaultMenuLayout();CHECK(layout.valid());CHECK(runtime.configureMenu(layout));
     CHECK(runtime.menuView().count==48&&runtime.menuView().pages==6);
+    // Favorites are duplicate shortcuts in a fixed first screen; Back preserves the exact shortcut.
+    layout.favoriteCount=3;layout.favorites[0]=unsigned(App::Chat);layout.favorites[1]=unsigned(App::Focus);layout.favorites[2]=unsigned(App::Settings);
+    CHECK(runtime.configureMenu(layout));CHECK(runtime.menuView().count==51&&runtime.menuView().pages==7&&runtime.menuView().groups[0]==MenuLayout::kFavoritesGroup);
+    runtime.switchTo(App::Menu);CHECK(runtime.menuPosition()==0&&runtime.selectedApp()==App::Chat);runtime.key(Key::Down,0);CHECK(runtime.menuPosition()==1&&runtime.selectedApp()==App::Focus);
+    runtime.key(Key::Confirm,0);CHECK(runtime.active()==App::Focus);runtime.key(Key::Back,0);CHECK(runtime.active()==App::Menu&&runtime.menuPosition()==1&&runtime.selectedApp()==App::Focus);
+    uiRender(runtime);uiCapture("menu_favorites");
+    CHECK(runtime.longKey(false,0));CHECK(runtime.menuPosition()==3&&runtime.menuView().page(runtime.menuPosition())==1);
+    runtime.switchTo(App::Home);runtime.switchTo(App::Menu);CHECK(runtime.menuPosition()==0&&runtime.menuView().page(0)==0);
+    layout=defaultMenuLayout();CHECK(runtime.configureMenu(layout));
     for(auto app:kFunctions)if(menuCategory(app)==0)layout.show(app,false);
     CHECK(runtime.configureMenu(layout));printf("MENU_HIDDEN pages=%u count=%u\n",runtime.menuView().pages,runtime.menuView().count);CHECK(runtime.menuView().pages==5&&runtime.menuView().count==40);
     runtime.switchTo(App::Menu);runtime.key(Key::Confirm,0);CHECK(runtime.active()!=App::Chat);
@@ -1551,6 +1560,13 @@ static void menuLayoutTests(Runtime& runtime){
     CHECK(runtime.menuView().count==6&&runtime.menuView().pages==2&&runtime.menuView().groups[0]==1);
     CHECK(runtime.longKey(false,0));CHECK(runtime.selectedApp()==App::Chat);uiRender(runtime);uiCapture("menu_custom_daily");
     runtime.key(Key::Confirm,0);CHECK(runtime.active()==App::Chat);runtime.key(Key::Back,0);CHECK(runtime.selectedApp()==App::Chat);
+    // Custom pages also get the extra Favorites screen without consuming one of the eight user pages.
+    layout=sampleCustomMenu();layout.favoriteCount=2;layout.favorites[0]=unsigned(App::Stock);layout.favorites[1]=unsigned(App::Chat);
+    CHECK(runtime.configureMenu(layout));CHECK(runtime.menuView().count==8&&runtime.menuView().pages==3&&runtime.menuView().groups[0]==MenuLayout::kFavoritesGroup);
+    runtime.switchTo(App::Home);runtime.switchTo(App::Menu);CHECK(runtime.menuPosition()==0&&runtime.selectedApp()==App::Stock);
+    uiRender(runtime);uiCapture("menu_custom_favorites");
+    CHECK(runtime.longKey(false,0));CHECK(runtime.menuView().page(runtime.menuPosition())==1&&runtime.selectedApp()==App::Stock);
+    layout=sampleCustomMenu();CHECK(runtime.configureMenu(layout));
     for(auto app:kFunctions)layout.show(app,app==App::Settings);
     CHECK(runtime.configureMenu(layout));CHECK(runtime.menuView().count==1&&runtime.menuView().pages==1&&runtime.selectedApp()==App::Settings);
     runtime.switchTo(App::Menu);runtime.key(Key::Up,0);runtime.longKey(false,0);CHECK(runtime.selectedApp()==App::Settings);uiRender(runtime);uiCapture("menu_settings_only");
