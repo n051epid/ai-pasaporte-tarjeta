@@ -1743,7 +1743,7 @@ inline constexpr Translation kEnglish[]{
     {"选好上下车站就存为行程", "Pick your stops to save a trip"},
     {"选择节目", "Choose a show"},
     {"通过 USB 联网", "Online via USB"},
-    {"通过蓝牙键盘发送 Win+L / Ctrl+Cmd+Q 锁住电脑屏幕，长按下键入密码解锁", "Send Win+L / Ctrl+Cmd+Q over BLE HID to lock the computer; hold Down to type the password and unlock"},
+    {"通过蓝牙键盘发送 Ctrl+Cmd+Q / Win+L 锁住电脑屏幕，长按下键入密码解锁", "Send Ctrl+Cmd+Q / Win+L over BLE HID to lock the computer; hold Down to type the password and unlock"},
     {"逝世", "Deaths"},
     {"郑州", "Zhengzhou"},
     {"部分更新 · %s", "Partly updated · %s"},

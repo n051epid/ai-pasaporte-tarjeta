@@ -71,7 +71,7 @@ inline constexpr AppInfo kAppInfo[]{
     {"飞行雷达","看附近飞机的实时位置与航班信息","进入即显示，上下切航班","联网"},
     {"景点","搜附近景点、语音找景区、打卡生成全屏纪念卡","长按上键搜附近，确认打卡/开卡，长按下键切「我的卡牌」","联网"},
     {"上班摸鱼","按地理位置钓附近钓友的鱼，探索真实海域鱼类百科","长按上键搜附近鱼塘，确认抛竿，长按下键看海域图鉴","联网"},
-    {"一键锁屏","通过蓝牙键盘发送 Win+L / Ctrl+Cmd+Q 锁住电脑屏幕，长按下键入密码解锁","短按上锁屏，长按下解锁，长按确认返回；密码在网页配网设置",""},
+    {"一键锁屏","通过蓝牙键盘发送 Ctrl+Cmd+Q / Win+L 锁住电脑屏幕，长按下键入密码解锁","短按上锁屏，长按下解锁，长按确认返回；密码在网页配网设置",""},
 };
 static_assert(std::size(kAppInfo)==static_cast<unsigned>(App::Count),"kAppInfo 必须与 App 枚举一一对应");
 enum class SettingsPage : uint8_t { List, Wifi, Bluetooth, Brightness, Volume, Idle, Wake, City, Language, Contact };

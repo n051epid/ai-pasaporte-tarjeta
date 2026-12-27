@@ -3447,7 +3447,7 @@ void initSlides(lv_obj_t* screen,bool lock=false){
 void renderSlides(const Runtime& runtime){
     const auto& m=runtime.model;char text[64];
     const bool lock=runtime.active()==App::PassLkr;
-    if(lock){setLabel(slidesTime,tr("Win+L / Ctrl+Cmd+Q"));setLabel(slidesCaption,tr("短按上锁屏 · 长按下解锁"));}
+    if(lock){setLabel(slidesTime,tr("Ctrl+Cmd+Q / Win+L"));setLabel(slidesCaption,tr("短按上锁屏 · 长按下解锁"));}
     else{
         const uint64_t elapsed=esp_timer_get_time()/1000000-m.slidesStarted;
         if(elapsed>=3600)snprintf(text,sizeof(text),"%llu:%02llu:%02llu",elapsed/3600,elapsed/60%60,elapsed%60);else snprintf(text,sizeof(text),"%02llu:%02llu",elapsed/60,elapsed%60);

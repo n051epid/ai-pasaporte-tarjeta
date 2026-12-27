@@ -2350,7 +2350,7 @@
  "银川": "Yinchuan",
  "锁住 Mac 屏幕": "Lock Mac Screen",
  "锁住 Mac / Win 屏幕": "Lock Mac / Win Screen",
- "通过蓝牙键盘发送 Win+L / Ctrl+Cmd+Q 锁住电脑屏幕，长按下键入密码解锁": "Send Win+L / Ctrl+Cmd+Q over BLE HID to lock the computer; hold Down to type the password and unlock",
+ "通过蓝牙键盘发送 Ctrl+Cmd+Q / Win+L 锁住电脑屏幕，长按下键入密码解锁": "Send Ctrl+Cmd+Q / Win+L over BLE HID to lock the computer; hold Down to type the password and unlock",
  "短按上锁屏，长按下解锁，长按确认返回；密码在网页配网设置": "Up: lock, Hold Down: unlock, Hold OK: back; set the password in phone setup",
  "短按上锁屏 · 长按下解锁": "Up: Lock · Hold: Unlock",
  "请先在网页配网设置解锁密码": "Set the unlock password in phone setup first",
