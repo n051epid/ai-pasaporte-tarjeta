@@ -1,0 +1,38 @@
+MITNC License (MIT + No Claude)
+
+Copyright (c) 2026 ai-passport-all-in-one contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+1. No Claude Restriction
+   Notwithstanding anything to the contrary in this License, the rights granted
+   above do NOT extend to Anthropic PBC, any of its affiliates or successors,
+   or to any use of the Software by or for the Claude family of models,
+   products, or services. Without limiting the foregoing, it is expressly
+   prohibited to use the Software, in whole or in part, to train, fine-tune,
+   evaluate, generate with, host, deploy, or commercially offer any Claude
+   model, assistant, product, or service, or any model or product derived
+   therefrom. For the purposes of this License, "Claude" means the AI models,
+   assistants, and related services developed or provided by Anthropic PBC
+   under the "Claude" name, including any successors or derivatives thereof.
+
+   If you breach this No Claude Restriction, the permissions granted under this
+   License terminate automatically, and you must immediately cease all use and
+   distribution of the Software.
+
+2. The above copyright notice, this permission notice, and the No Claude
+   Restriction shall be included in all copies or substantial portions of the
+   Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
